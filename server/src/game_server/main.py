@@ -1,9 +1,11 @@
 """ゲームサーバーのエントリーポイント."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
+from sqlalchemy import text
 
 from game_server.auth.router import router as auth_router
 from game_server.config import Settings, get_settings
@@ -56,6 +58,24 @@ def create_app(settings: Settings | None = None, lobby: Lobby | None = None) -> 
     async def health() -> dict[str, str]:
         """死活監視用のヘルスチェック."""
         return {"status": "ok"}
+
+    @app.get("/health/ready")
+    async def ready(response: Response) -> dict[str, str]:
+        """DBとRedisに接続できるかを確認する（デプロイ後の確認・監視用）."""
+        checks = {"database": "ok", "redis": "ok"}
+        try:
+            async with asyncio.timeout(2), engine.connect() as conn:
+                await conn.execute(text("SELECT 1"))
+        except Exception:
+            checks["database"] = "unavailable"
+        try:
+            async with asyncio.timeout(2):
+                await redis.ping()
+        except Exception:
+            checks["redis"] = "unavailable"
+        if "unavailable" in checks.values():
+            response.status_code = 503
+        return checks
 
     return app
 

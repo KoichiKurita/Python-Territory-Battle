@@ -1,0 +1,25 @@
+{$SITE_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "default-src 'self'; connect-src 'self' wss://{$SITE_DOMAIN}; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+
+	# API・WebSocket・ヘルスチェックはゲームサーバーへ
+	@backend path /api/* /ws/* /health /health/*
+	handle @backend {
+		reverse_proxy server:8000
+	}
+
+	# それ以外はクライアント（ビルド済みの静的ファイル）
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
