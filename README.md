@@ -28,10 +28,12 @@
 
 ```bash
 cp .env.example .env
-make up      # PostgreSQL・Redisを起動
-make dev     # http://127.0.0.1:8000/docs
-make check   # lint・型チェック・テスト
-make down    # 停止
+make up               # PostgreSQL・Redisを起動
+make client-install   # クライアントの依存パッケージを入れる（初回のみ）
+make dev              # ゲームサーバー  http://127.0.0.1:8000/docs
+make client-dev       # クライアント    http://127.0.0.1:5173 （別ターミナル）
+make check            # lint・型チェック・テスト（サーバー＋クライアント）
+make down             # 停止
 ```
 
 ## ドキュメント
