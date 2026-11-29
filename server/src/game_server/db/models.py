@@ -1,0 +1,72 @@
+"""テーブル定義. 設計: docs/database.md."""
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, MetaData, SmallInteger, String, func
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+# 制約名を自動で付ける規則. マイグレーションで制約を変更・削除しやすくなる
+NAMING_CONVENTION = {
+    "ix": "ix_%(column_0_label)s",
+    "uq": "uq_%(table_name)s_%(column_0_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+    "pk": "pk_%(table_name)s",
+}
+
+NICKNAME_LENGTH = 16
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    nickname: Mapped[str] = mapped_column(String(NICKNAME_LENGTH))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class MatchPlayer(Base):
+    __tablename__ = "match_players"
+    __table_args__ = (
+        CheckConstraint("slot BETWEEN 1 AND 4", name="slot_range"),
+        CheckConstraint("score >= 0", name="score_non_negative"),
+        CheckConstraint(
+            "(is_bot AND user_id IS NULL) OR (NOT is_bot AND user_id IS NOT NULL)",
+            name="bot_has_no_user",
+        ),
+    )
+
+    match_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("matches.id", ondelete="CASCADE"), primary_key=True
+    )
+    slot: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
+    nickname: Mapped[str] = mapped_column(String(NICKNAME_LENGTH))  # 対戦時点の名前
+    is_bot: Mapped[bool]
+    score: Mapped[int]
+
+
+class Match(Base):
+    __tablename__ = "matches"
+    __table_args__ = (CheckConstraint("winner_slot BETWEEN 1 AND 4", name="winner_slot_range"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    width: Mapped[int] = mapped_column(SmallInteger)
+    height: Mapped[int] = mapped_column(SmallInteger)
+    duration_ticks: Mapped[int]
+    winner_slot: Mapped[int | None] = mapped_column(SmallInteger)  # 引き分けは None
+    finished_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+
+    players: Mapped[list[MatchPlayer]] = relationship(
+        cascade="all, delete-orphan", order_by=MatchPlayer.slot
+    )

@@ -90,6 +90,11 @@ class Room:
     def is_finished(self) -> bool:
         return self._state.is_finished
 
+    @property
+    def participants(self) -> tuple[Participant, ...]:
+        """参加者（並び順＝プレイヤー番号の順）."""
+        return tuple(self._participants.values())
+
     def is_bot_controlled(self, player_id: PlayerId) -> bool:
         return player_id in self._bot_controlled
 
