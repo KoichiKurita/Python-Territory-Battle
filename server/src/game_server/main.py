@@ -2,6 +2,7 @@
 
 from fastapi import FastAPI
 
+from game_server.auth.router import router as auth_router
 from game_server.config import Settings, get_settings
 
 
@@ -17,6 +18,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         openapi_url=None if settings.is_production else "/openapi.json",
     )
+    app.state.settings = settings
+    app.include_router(auth_router)
 
     @app.get("/health")
     async def health() -> dict[str, str]:

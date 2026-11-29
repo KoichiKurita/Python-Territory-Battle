@@ -2,13 +2,16 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import PostgresDsn, RedisDsn
+from pydantic import Field, PostgresDsn, RedisDsn, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # server/src/game_server/config.py → リポジトリ直下
 _REPO_ROOT = Path(__file__).resolve().parents[3]
+
+# 開発専用の既定値. 本番でこの値のままだと起動時にエラーにする
+_DEV_JWT_SECRET = "dev-only-insecure-jwt-secret-change-me"  # noqa: S105
 
 
 class Settings(BaseSettings):
@@ -27,9 +30,21 @@ class Settings(BaseSettings):
     )
     redis_url: RedisDsn = RedisDsn("redis://localhost:6379/0")
 
+    jwt_secret: SecretStr = SecretStr(_DEV_JWT_SECRET)
+    jwt_ttl_minutes: int = Field(default=60, ge=1, le=24 * 60)
+    jwt_issuer: str = "territory-battle"
+    jwt_audience: str = "territory-battle-client"
+
     @property
     def is_production(self) -> bool:
         return self.app_env == "production"
+
+    @model_validator(mode="after")
+    def _require_strong_secret_in_production(self) -> Self:
+        secret = self.jwt_secret.get_secret_value()
+        if self.is_production and (secret == _DEV_JWT_SECRET or len(secret) < 32):
+            raise ValueError("本番環境では32文字以上の JWT_SECRET を設定してください")
+        return self
 
 
 @lru_cache
