@@ -22,6 +22,11 @@
         <p class="help">
           操作：矢印キー / WASD（スマホは画面のボタン）。90秒で多くのマスを塗った方の勝ちです。
         </p>
+        <section class="ranking" aria-labelledby="ranking-title">
+          <h2 id="ranking-title">ランキング（上位10人）</h2>
+          <ol id="ranking" class="ranking-list"></ol>
+          <p id="ranking-status" class="help" role="status" aria-live="polite"></p>
+        </section>
       </section>
 
       <section id="match" class="panel" hidden>
@@ -40,6 +45,7 @@
 
       <section id="result" class="panel" hidden>
         <h2 id="result-title"></h2>
+        <p id="rating-change" role="status" aria-live="polite"></p>
         <ol id="result-scores" class="scores"></ol>
         <div class="buttons">
           <button id="again" type="button">もう一度遊ぶ</button>
