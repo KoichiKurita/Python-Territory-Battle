@@ -92,7 +92,7 @@ jobs:
           printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
       - name: Upload deploy files
-        run: scp deploy/compose.prod.yml deploy/deploy.sh "deploy@${SSH_HOST}:/opt/territory-battle/"
+        run: scp deploy/compose.prod.yml deploy/deploy.sh deploy/backup.sh "deploy@${SSH_HOST}:/opt/territory-battle/"
       - name: Deploy
         env:
           IMAGE_TAG: ${{ needs.build.outputs.tag }}
