@@ -27,9 +27,11 @@
 ## 開発環境のセットアップ
 
 ```bash
-cd server
-uv sync
-uv run pytest
+cp .env.example .env
+make up      # PostgreSQL・Redisを起動
+make dev     # http://127.0.0.1:8000/docs
+make check   # lint・型チェック・テスト
+make down    # 停止
 ```
 
 ## ドキュメント
