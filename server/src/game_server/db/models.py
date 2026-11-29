@@ -3,8 +3,19 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, MetaData, SmallInteger, String, func
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    MetaData,
+    SmallInteger,
+    String,
+    func,
+    text,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+from game_server.ranking.elo import INITIAL_RATING
 
 # 制約名を自動で付ける規則. マイグレーションで制約を変更・削除しやすくなる
 NAMING_CONVENTION = {
@@ -24,9 +35,16 @@ class Base(DeclarativeBase):
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint("games_played >= 0", name="games_played_non_negative"),
+        CheckConstraint("wins BETWEEN 0 AND games_played", name="wins_range"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     nickname: Mapped[str] = mapped_column(String(NICKNAME_LENGTH))
+    rating: Mapped[int] = mapped_column(server_default=text(str(INITIAL_RATING)))
+    games_played: Mapped[int] = mapped_column(server_default=text("0"))
+    wins: Mapped[int] = mapped_column(server_default=text("0"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -42,6 +60,11 @@ class MatchPlayer(Base):
             "(is_bot AND user_id IS NULL) OR (NOT is_bot AND user_id IS NOT NULL)",
             name="bot_has_no_user",
         ),
+        CheckConstraint(
+            "(is_bot AND rating_before IS NULL AND rating_after IS NULL)"
+            " OR (NOT is_bot AND rating_before IS NOT NULL AND rating_after IS NOT NULL)",
+            name="bot_has_no_rating",
+        ),
     )
 
     match_id: Mapped[uuid.UUID] = mapped_column(
@@ -52,6 +75,8 @@ class MatchPlayer(Base):
     nickname: Mapped[str] = mapped_column(String(NICKNAME_LENGTH))  # 対戦時点の名前
     is_bot: Mapped[bool]
     score: Mapped[int]
+    rating_before: Mapped[int | None]
+    rating_after: Mapped[int | None]
 
 
 class Match(Base):
