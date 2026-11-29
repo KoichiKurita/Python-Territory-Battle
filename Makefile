@@ -1,4 +1,4 @@
-.PHONY: up down logs ps dev test lint fmt check simulate play
+.PHONY: up down logs ps dev test lint fmt check simulate play client-install client-dev client-check
 
 up:
 	docker compose up -d --wait
@@ -24,7 +24,7 @@ lint:
 fmt:
 	cd server && uv run ruff check --fix . && uv run ruff format .
 
-check: lint test
+check: lint test client-check
 
 simulate:
 	cd server && uv run python -m game_server.bot.simulate
@@ -32,3 +32,12 @@ simulate:
 MODE ?= bot
 play:
 	cd server && uv run python scripts/ws_client.py $(MODE)
+
+client-install:
+	cd client && npm ci
+
+client-dev:
+	cd client && npm run dev
+
+client-check:
+	cd client && npm run typecheck && npm test && npm run build
