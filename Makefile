@@ -1,4 +1,4 @@
-.PHONY: up down logs ps dev test lint fmt check simulate play client-install client-dev client-check
+.PHONY: up down logs ps dev test lint fmt check simulate play client-install client-dev client-check migrate migration
 
 up:
 	docker compose up -d --wait
@@ -22,7 +22,7 @@ lint:
 	cd server && uv run ruff check . && uv run ruff format --check . && uv run mypy src tests
 
 fmt:
-	cd server && uv run ruff check --fix . && uv run ruff format .
+	cd server && uv run ruff format . && uv run ruff check --fix . && uv run ruff format .
 
 check: lint test client-check
 
@@ -41,3 +41,9 @@ client-dev:
 
 client-check:
 	cd client && npm run typecheck && npm test && npm run build
+
+migrate:
+	cd server && uv run alembic upgrade head
+
+migration:
+	cd server && uv run alembic revision --autogenerate -m "$(m)"

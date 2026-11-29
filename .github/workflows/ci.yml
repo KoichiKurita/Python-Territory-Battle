@@ -15,7 +15,25 @@ concurrency:
 jobs:
   lint-and-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    services:
+      # CI専用の使い捨てDB（パスワードはCI内でしか使わない）
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: game
+          POSTGRES_PASSWORD: change-me
+          POSTGRES_DB: territory
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U game -d territory"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      REQUIRE_DB: "1" # CIではDBを使うテストをスキップさせない
+      DATABASE_URL: postgresql+asyncpg://game:change-me@localhost:5432/territory
     defaults:
       run:
         working-directory: server
@@ -30,6 +48,8 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy src tests
       - run: uv run pytest
+      - name: Check migrations match models
+        run: uv run alembic upgrade head && uv run alembic check
 
   client:
     runs-on: ubuntu-latest

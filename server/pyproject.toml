@@ -8,9 +8,12 @@ authors = [
 ]
 requires-python = ">=3.14"
 dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
     "fastapi>=0.165.0",
     "pydantic-settings>=2.16.3",
     "pyjwt>=2.15.1",
+    "sqlalchemy[asyncio]>=2.1.9",
     "uvicorn[standard]>=0.55.0",
 ]
 
@@ -44,6 +47,8 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 [tool.ruff.lint.per-file-ignores]
 # テストでは assert の使用と、トークン・パスワードのダミー値の直書きを許可する
 "tests/**" = ["S101", "S105", "S106"]
+# 自動生成されるマイグレーションは、長い文字列（制約の条件式など）を折り返せないため
+"migrations/versions/**" = ["E501"]
 
 [tool.mypy]
 strict = true
@@ -52,3 +57,7 @@ plugins = ["pydantic.mypy"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers --cov=game_server --cov-report=term-missing"
+
+[[tool.mypy.overrides]]
+module = ["asyncpg", "asyncpg.*"]
+ignore_missing_imports = true

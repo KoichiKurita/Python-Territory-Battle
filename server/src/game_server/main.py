@@ -7,6 +7,8 @@ from fastapi import FastAPI
 
 from game_server.auth.router import router as auth_router
 from game_server.config import Settings, get_settings
+from game_server.db.engine import create_db_engine, create_sessionmaker
+from game_server.matches.recorder import MatchRecorder
 from game_server.session.lobby import Lobby
 from game_server.session.router import router as session_router
 
@@ -14,12 +16,18 @@ from game_server.session.router import router as session_router
 def create_app(settings: Settings | None = None, lobby: Lobby | None = None) -> FastAPI:
     """アプリケーションを生成する. テストでは任意の設定・ロビーを注入できる."""
     app_settings = settings or get_settings()
-    app_lobby = lobby or Lobby(bot_fill_seconds=app_settings.bot_fill_seconds)
+    engine = create_db_engine(app_settings)
+    sessionmaker = create_sessionmaker(engine)
+    app_lobby = lobby or Lobby(
+        bot_fill_seconds=app_settings.bot_fill_seconds,
+        on_finish=MatchRecorder(sessionmaker),
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
         await app_lobby.shutdown()  # 停止時に進行中の試合を止める
+        await engine.dispose()
 
     # 本番ではAPI仕様を公開しない（攻撃面を減らす）
     app = FastAPI(
@@ -32,6 +40,7 @@ def create_app(settings: Settings | None = None, lobby: Lobby | None = None) -> 
     )
     app.state.settings = app_settings
     app.state.lobby = app_lobby
+    app.state.sessionmaker = sessionmaker
     app.include_router(auth_router)
     app.include_router(session_router)
 
