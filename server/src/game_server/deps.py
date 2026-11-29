@@ -3,6 +3,7 @@
 from fastapi.requests import HTTPConnection
 
 from game_server.config import Settings
+from game_server.ranking.leaderboard import Leaderboard
 from game_server.session.lobby import Lobby
 
 
@@ -19,3 +20,10 @@ def get_lobby(conn: HTTPConnection) -> Lobby:
     if not isinstance(lobby, Lobby):
         raise RuntimeError("アプリにロビーが登録されていません")
     return lobby
+
+
+def get_leaderboard(conn: HTTPConnection) -> Leaderboard:
+    leaderboard = conn.app.state.leaderboard
+    if not isinstance(leaderboard, Leaderboard):
+        raise RuntimeError("アプリにランキングが登録されていません")
+    return leaderboard

@@ -1,4 +1,4 @@
-.PHONY: up down logs ps dev test lint fmt check simulate play client-install client-dev client-check migrate migration
+.PHONY: up down logs ps dev test lint fmt check simulate play client-install client-dev client-check migrate migration rebuild-ranking
 
 up:
 	docker compose up -d --wait
@@ -47,3 +47,6 @@ migrate:
 
 migration:
 	cd server && uv run alembic revision --autogenerate -m "$(m)"
+
+rebuild-ranking:
+	cd server && uv run python -m game_server.ranking.rebuild
