@@ -3,6 +3,7 @@
 from fastapi.requests import HTTPConnection
 
 from game_server.config import Settings
+from game_server.session.lobby import Lobby
 
 
 def get_app_settings(conn: HTTPConnection) -> Settings:
@@ -11,3 +12,10 @@ def get_app_settings(conn: HTTPConnection) -> Settings:
     if not isinstance(settings, Settings):
         raise RuntimeError("アプリに設定が登録されていません")
     return settings
+
+
+def get_lobby(conn: HTTPConnection) -> Lobby:
+    lobby = conn.app.state.lobby
+    if not isinstance(lobby, Lobby):
+        raise RuntimeError("アプリにロビーが登録されていません")
+    return lobby

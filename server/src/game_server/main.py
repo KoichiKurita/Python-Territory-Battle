@@ -1,25 +1,39 @@
 """ゲームサーバーのエントリーポイント."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from game_server.auth.router import router as auth_router
 from game_server.config import Settings, get_settings
+from game_server.session.lobby import Lobby
+from game_server.session.router import router as session_router
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    """アプリケーションを生成する. テストでは任意の設定を注入できる."""
-    settings = settings or get_settings()
+def create_app(settings: Settings | None = None, lobby: Lobby | None = None) -> FastAPI:
+    """アプリケーションを生成する. テストでは任意の設定・ロビーを注入できる."""
+    app_settings = settings or get_settings()
+    app_lobby = lobby or Lobby(bot_fill_seconds=app_settings.bot_fill_seconds)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        await app_lobby.shutdown()  # 停止時に進行中の試合を止める
 
     # 本番ではAPI仕様を公開しない（攻撃面を減らす）
     app = FastAPI(
         title="Territory Battle Game Server",
         version="0.1.0",
-        docs_url=None if settings.is_production else "/docs",
+        docs_url=None if app_settings.is_production else "/docs",
         redoc_url=None,
-        openapi_url=None if settings.is_production else "/openapi.json",
+        openapi_url=None if app_settings.is_production else "/openapi.json",
+        lifespan=lifespan,
     )
-    app.state.settings = settings
+    app.state.settings = app_settings
+    app.state.lobby = app_lobby
     app.include_router(auth_router)
+    app.include_router(session_router)
 
     @app.get("/health")
     async def health() -> dict[str, str]:
