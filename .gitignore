@@ -11,6 +11,7 @@ htmlcov/
 dist/
 build/
 *.egg-info/
+.hypothesis/
 
 # Node（Phase1以降のクライアント）
 node_modules/
