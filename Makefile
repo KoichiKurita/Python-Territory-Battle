@@ -1,4 +1,4 @@
-.PHONY: up down logs ps dev test lint fmt check
+.PHONY: up down logs ps dev test lint fmt check simulate
 
 up:
 	docker compose up -d --wait
@@ -25,3 +25,6 @@ fmt:
 	cd server && uv run ruff check --fix . && uv run ruff format .
 
 check: lint test
+
+simulate:
+	cd server && uv run python -m game_server.bot.simulate
