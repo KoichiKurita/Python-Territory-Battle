@@ -51,3 +51,19 @@ docker stats --no-stream                                                        
 
 - GitHub Environment `production`（mainブランチからのみ利用可）：`SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS`（secrets）/ `SSH_HOST`, `SITE_DOMAIN`（variables）
 - サーバーの `/opt/territory-battle/.env`（権限600、deployユーザー所有）：DBパスワード・JWT秘密鍵。サーバー上で生成し、外部には持ち出さない
+
+## バックアップ
+
+`backup.sh` を deploy ユーザーのcronで毎日4:15に実行し、`/opt/territory-battle/backups` に7日分を残す。
+
+```bash
+# 手動で実行する
+ssh territory-deploy 'bash /opt/territory-battle/backup.sh'
+
+# 復元の練習（本番ではなく、検証用のDBに戻す）
+ssh territory-deploy 'cd /opt/territory-battle && docker compose -f compose.prod.yml exec -T postgres createdb -U game restore_test \
+  && gunzip -c backups/<ファイル名>.sql.gz | docker compose -f compose.prod.yml exec -T postgres psql -q -U game -d restore_test \
+  && docker compose -f compose.prod.yml exec -T postgres dropdb -U game restore_test'
+```
+
+今後の課題：バックアップをサーバーの外（別のストレージ）にも保存する。

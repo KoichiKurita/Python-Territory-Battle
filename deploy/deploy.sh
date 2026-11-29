@@ -22,6 +22,10 @@ compose run --rm -T server alembic upgrade head
 compose up -d --wait --remove-orphans
 compose ps
 
+# 手動で compose を操作するときのために、稼働中のタグを .env に記録する
+sed -i '/^IMAGE_TAG=/d' .env
+echo "IMAGE_TAG=${IMAGE_TAG}" >> .env
+
 # 1週間より古い未使用のイメージを削除する（直近のものはロールバック用に残す）
 docker image prune -af --filter "until=168h" >/dev/null
 echo "deployed: ${IMAGE_TAG}"
