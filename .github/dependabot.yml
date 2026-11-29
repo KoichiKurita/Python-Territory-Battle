@@ -28,4 +28,7 @@ updates:
       prefix: "chore(deps)"
     groups:
       client-deps:
-        patterns: ["*"]
+        update-types: ["minor", "patch"]  # メジャー更新はまとめず個別のPRにする
+    ignore:
+      - dependency-name: "phaser"
+        update-types: ["version-update:semver-major"]  # ADR-0004: v3系に固定
