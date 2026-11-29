@@ -1,4 +1,4 @@
-.PHONY: up down logs ps dev test lint fmt check simulate
+.PHONY: up down logs ps dev test lint fmt check simulate play
 
 up:
 	docker compose up -d --wait
@@ -28,3 +28,7 @@ check: lint test
 
 simulate:
 	cd server && uv run python -m game_server.bot.simulate
+
+MODE ?= bot
+play:
+	cd server && uv run python scripts/ws_client.py $(MODE)
