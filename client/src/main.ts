@@ -2,8 +2,15 @@ import "./style.css";
 
 import { applyState, type Board, countScores, createBoard, remainingSeconds } from "./game/board";
 import { playerColor, toCss } from "./game/colors";
+import { formatRatingChange } from "./game/rating";
 import { createRenderer, type Renderer } from "./game/renderer";
-import { guestLogin } from "./net/api";
+import {
+  fetchMyRanking,
+  fetchRankings,
+  type GuestSession,
+  guestLogin,
+  type RankingEntry,
+} from "./net/api";
 import {
   type DirectionName,
   isDirection,
@@ -25,9 +32,12 @@ const resultSection = byId("result");
 const form = byId<HTMLFormElement>("join-form");
 const nicknameInput = byId<HTMLInputElement>("nickname");
 const lobbyStatus = byId("lobby-status");
+const rankingList = byId<HTMLOListElement>("ranking");
+const rankingStatus = byId("ranking-status");
 const timer = byId("timer");
 const scoreList = byId<HTMLOListElement>("scores");
 const resultTitle = byId("result-title");
+const ratingChange = byId("rating-change");
 const resultScores = byId<HTMLOListElement>("result-scores");
 const againButton = byId<HTMLButtonElement>("again");
 const gameRoot = byId("game");
@@ -49,12 +59,15 @@ const CLOSE_MESSAGES: Record<number, string> = {
   4408: "時間切れになりました。もう一度お試しください",
 };
 
+let session: GuestSession | null = null; // メモリ上にだけ保持する
+let ratingBefore: RankingEntry | null = null;
 let socket: GameSocket | null = null;
 let board: Board | null = null;
 let renderer: Renderer | null = null;
 let matchEnded = false;
 
 nicknameInput.value = readStorage(NICKNAME_KEY) ?? "";
+void refreshRanking();
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -69,6 +82,7 @@ againButton.addEventListener("click", () => {
   setBusy(false);
   lobbyStatus.textContent = "";
   nicknameInput.focus();
+  void refreshRanking();
 });
 
 window.addEventListener("keydown", (event) => {
@@ -90,14 +104,15 @@ async function startMatch(nickname: string, mode: MatchMode): Promise<void> {
   setBusy(true);
   lobbyStatus.textContent = "ログイン中…";
   try {
-    const session = await guestLogin(nickname);
-    writeStorage(NICKNAME_KEY, session.nickname);
+    const current = await ensureSession(nickname);
+    writeStorage(NICKNAME_KEY, current.nickname);
+    ratingBefore = await fetchMyRanking(current.accessToken).catch(() => null);
     lobbyStatus.textContent =
       mode === "quick"
         ? "対戦相手を探しています（5秒で見つからなければBotと対戦）…"
         : "Botとの対戦を準備しています…";
     matchEnded = false;
-    socket = new GameSocket(wsUrl(), session.accessToken, mode, {
+    socket = new GameSocket(wsUrl(), current.accessToken, mode, {
       onMessage: handleMessage,
       onClose: handleClose,
     });
@@ -105,6 +120,16 @@ async function startMatch(nickname: string, mode: MatchMode): Promise<void> {
     lobbyStatus.textContent = error instanceof Error ? error.message : "エラーが発生しました";
     setBusy(false);
   }
+}
+
+/** 同じニックネームでトークンが有効なら、同じゲストユーザーとして遊ぶ（レーティングを引き継ぐ） */
+async function ensureSession(nickname: string): Promise<GuestSession> {
+  const wanted = nickname.normalize("NFKC").trim();
+  if (session !== null && session.nickname === wanted && Date.now() < session.expiresAt) {
+    return session;
+  }
+  session = await guestLogin(nickname);
+  return session;
 }
 
 function handleMessage(message: ServerMessage): void {
@@ -133,7 +158,11 @@ function handleMessage(message: ServerMessage): void {
 
 function handleClose(code: number): void {
   socket = null;
-  if (matchEnded) return; // 試合終了後の正常な切断
+  if (matchEnded) {
+    // サーバーは試合結果の保存とランキングへの反映を終えてから切断するので、ここで取得する
+    void showRatingChange();
+    return;
+  }
   teardown();
   show(lobbySection);
   setBusy(false);
@@ -148,9 +177,52 @@ function showResult(message: MatchEndedMessage): void {
       message.winner === null ? "引き分け" : message.winner === finished.you ? "勝利！" : "敗北…";
     renderScores(resultScores, finished, message.scores);
   }
+  ratingChange.textContent = "レーティングを集計中…";
   teardown();
   show(resultSection);
   againButton.focus();
+}
+
+async function showRatingChange(): Promise<void> {
+  if (session === null) return;
+  const after = await fetchMyRanking(session.accessToken).catch(() => null);
+  ratingChange.textContent = formatRatingChange(ratingBefore, after);
+}
+
+async function refreshRanking(): Promise<void> {
+  rankingStatus.textContent = "";
+  try {
+    const entries = await fetchRankings(10);
+    renderRanking(entries);
+    if (entries.length === 0) {
+      rankingStatus.textContent = "まだ記録がありません。最初の1位になろう！";
+    }
+  } catch (error) {
+    rankingList.replaceChildren();
+    rankingStatus.textContent =
+      error instanceof Error ? error.message : "ランキングを取得できません";
+  }
+}
+
+function renderRanking(entries: RankingEntry[]): void {
+  rankingList.replaceChildren(
+    ...entries.map((entry) => {
+      const isMe = entry.user_id === session?.userId;
+      const item = document.createElement("li");
+      item.classList.toggle("me", isMe);
+      const rank = document.createElement("span");
+      rank.className = "rank";
+      rank.textContent = `${entry.rank}位`;
+      const name = document.createElement("span");
+      // ユーザーが入力した文字列は textContent で表示する（XSS対策）
+      name.textContent = `${entry.nickname}${isMe ? "（あなた）" : ""}`;
+      const rating = document.createElement("span");
+      rating.className = "score";
+      rating.textContent = String(entry.rating);
+      item.append(rank, name, rating);
+      return item;
+    }),
+  );
 }
 
 function renderHud(current: Board): void {

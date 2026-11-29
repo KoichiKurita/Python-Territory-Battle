@@ -177,3 +177,42 @@ input:focus-visible {
     display: grid;
   }
 }
+
+.ranking {
+  margin-top: 16px;
+}
+
+.ranking h2 {
+  font-size: 1.1rem;
+  margin: 0 0 8px;
+}
+
+.ranking-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ranking-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid #2a3038;
+}
+
+/* 自分の行は色と太字で強調する（色だけに頼らず「（あなた）」も付ける） */
+.ranking-list li.me {
+  color: var(--focus);
+  font-weight: 600;
+}
+
+.rank {
+  min-width: 3.5em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+#rating-change {
+  color: var(--muted);
+}
