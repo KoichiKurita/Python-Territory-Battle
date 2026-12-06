@@ -9,7 +9,10 @@ import {
   fetchRankings,
   type GuestSession,
   guestLogin,
+  logout,
   type RankingEntry,
+  refreshSession,
+  updateNickname,
 } from "./net/api";
 import {
   type DirectionName,
@@ -18,6 +21,7 @@ import {
   type MatchMode,
   type ServerMessage,
 } from "./net/protocol";
+import { planSession } from "./net/session";
 import { GameSocket, wsUrl } from "./net/socket";
 
 function byId<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -29,6 +33,9 @@ function byId<T extends HTMLElement = HTMLElement>(id: string): T {
 const lobbySection = byId("lobby");
 const matchSection = byId("match");
 const resultSection = byId("result");
+const account = byId("account");
+const accountName = byId("account-name");
+const logoutButton = byId<HTMLButtonElement>("logout");
 const form = byId<HTMLFormElement>("join-form");
 const nicknameInput = byId<HTMLInputElement>("nickname");
 const lobbyStatus = byId("lobby-status");
@@ -59,15 +66,14 @@ const CLOSE_MESSAGES: Record<number, string> = {
   4408: "時間切れになりました。もう一度お試しください",
 };
 
-let session: GuestSession | null = null; // メモリ上にだけ保持する
+let session: GuestSession | null = null; // アクセストークンはメモリ上にだけ保持する
 let ratingBefore: RankingEntry | null = null;
 let socket: GameSocket | null = null;
 let board: Board | null = null;
 let renderer: Renderer | null = null;
 let matchEnded = false;
 
-nicknameInput.value = readStorage(NICKNAME_KEY) ?? "";
-void refreshRanking();
+void initialize();
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -85,6 +91,10 @@ againButton.addEventListener("click", () => {
   void refreshRanking();
 });
 
+logoutButton.addEventListener("click", () => {
+  void signOut();
+});
+
 window.addEventListener("keydown", (event) => {
   const direction = KEY_TO_DIRECTION[event.code];
   if (direction === undefined || socket === null || matchSection.hidden) return;
@@ -100,12 +110,22 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-directi
   });
 }
 
+/** ページを開いたとき、Cookieからログイン状態を復元する */
+async function initialize(): Promise<void> {
+  nicknameInput.value = readStorage(NICKNAME_KEY) ?? "";
+  session = await refreshSession().catch(() => null);
+  if (session !== null) nicknameInput.value = session.nickname;
+  renderAccount();
+  await refreshRanking();
+}
+
 async function startMatch(nickname: string, mode: MatchMode): Promise<void> {
   setBusy(true);
   lobbyStatus.textContent = "ログイン中…";
   try {
     const current = await ensureSession(nickname);
     writeStorage(NICKNAME_KEY, current.nickname);
+    renderAccount();
     ratingBefore = await fetchMyRanking(current.accessToken).catch(() => null);
     lobbyStatus.textContent =
       mode === "quick"
@@ -122,14 +142,35 @@ async function startMatch(nickname: string, mode: MatchMode): Promise<void> {
   }
 }
 
-/** 同じニックネームでトークンが有効なら、同じゲストユーザーとして遊ぶ（レーティングを引き継ぐ） */
+/** 同じユーザーで遊び続けられるようにセッションを用意する（再利用 → 復元 → 新規発行の順） */
 async function ensureSession(nickname: string): Promise<GuestSession> {
-  const wanted = nickname.normalize("NFKC").trim();
-  if (session !== null && session.nickname === wanted && Date.now() < session.expiresAt) {
+  let current = session;
+  if (planSession(current, nickname, Date.now()) === "refresh") {
+    current = await refreshSession();
+  }
+  if (current === null) {
+    session = await guestLogin(nickname);
     return session;
   }
-  session = await guestLogin(nickname);
+  if (planSession(current, nickname, Date.now()) === "rename") {
+    current = await updateNickname(current.accessToken, nickname);
+  }
+  session = current;
   return session;
+}
+
+async function signOut(): Promise<void> {
+  await logout().catch(() => undefined);
+  session = null;
+  renderAccount();
+  lobbyStatus.textContent = "ログアウトしました。次に遊ぶときは新しいゲストユーザーになります";
+  await refreshRanking();
+}
+
+function renderAccount(): void {
+  account.hidden = session === null;
+  // ユーザーが入力した文字列は textContent で表示する（XSS対策）
+  accountName.textContent = session?.nickname ?? "";
 }
 
 function handleMessage(message: ServerMessage): void {

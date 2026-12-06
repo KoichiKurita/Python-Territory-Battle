@@ -12,34 +12,63 @@ export interface RankingEntry {
   rating: number;
 }
 
-interface GuestLoginResponse {
+interface TokenResponseBody {
   access_token: string;
   expires_in: number;
   user: { id: string; nickname: string };
 }
 
 const EXPIRY_MARGIN_SECONDS = 60; // 期限ぎりぎりのトークンは使わない
+const NICKNAME_ERROR =
+  "ニックネームは1〜16文字で入力してください（改行などの制御文字は使えません）";
 
-/** ゲストユーザーを発行する. トークンは呼び出し側でメモリ上にだけ保持する. */
-export async function guestLogin(nickname: string): Promise<GuestSession> {
-  const res = await fetch("/api/auth/guest", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ nickname }),
-  });
-  if (res.status === 422) {
-    throw new Error("ニックネームは1〜16文字で入力してください（改行などの制御文字は使えません）");
-  }
-  if (!res.ok) {
-    throw new Error(`ログインに失敗しました（${res.status}）`);
-  }
-  const body = (await res.json()) as GuestLoginResponse;
+function toSession(body: TokenResponseBody): GuestSession {
   return {
     accessToken: body.access_token,
     userId: body.user.id,
     nickname: body.user.nickname,
     expiresAt: Date.now() + (body.expires_in - EXPIRY_MARGIN_SECONDS) * 1000,
   };
+}
+
+/** 新しいゲストユーザーを発行する. リフレッシュトークンはHttpOnly Cookieでブラウザが保持する. */
+export async function guestLogin(nickname: string): Promise<GuestSession> {
+  const res = await fetch("/api/auth/guest", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nickname }),
+  });
+  if (res.status === 422) throw new Error(NICKNAME_ERROR);
+  if (!res.ok) throw new Error(`ログインに失敗しました（${res.status}）`);
+  return toSession((await res.json()) as TokenResponseBody);
+}
+
+/** Cookieのリフレッシュトークンでログイン状態を復元する. 復元できなければ null. */
+export async function refreshSession(): Promise<GuestSession | null> {
+  const run = async (): Promise<GuestSession | null> => {
+    const res = await fetch("/api/auth/refresh", { method: "POST" });
+    if (res.status === 401) return null;
+    if (!res.ok) throw new Error(`ログイン状態を確認できません（${res.status}）`);
+    return toSession((await res.json()) as TokenResponseBody);
+  };
+  // 複数のタブが同時に同じトークンを使うと「再利用」と判定されるため、タブ間で1つずつ実行する
+  return navigator.locks ? navigator.locks.request("tb-refresh", run) : run();
+}
+
+/** ニックネームを変更する（同じユーザーのまま. レーティングは引き継がれる）. */
+export async function updateNickname(token: string, nickname: string): Promise<GuestSession> {
+  const res = await fetch("/api/me", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ nickname }),
+  });
+  if (res.status === 422) throw new Error(NICKNAME_ERROR);
+  if (!res.ok) throw new Error(`ニックネームを変更できません（${res.status}）`);
+  return toSession((await res.json()) as TokenResponseBody);
+}
+
+export async function logout(): Promise<void> {
+  await fetch("/api/auth/logout", { method: "POST" });
 }
 
 export async function fetchRankings(limit = 10): Promise<RankingEntry[]> {

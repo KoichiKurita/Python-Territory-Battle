@@ -10,6 +10,10 @@
       <h1>Territory Battle</h1>
 
       <section id="lobby" class="panel">
+        <p id="account" class="account" hidden>
+          <span>ログイン中：<strong id="account-name"></strong>（レーティングを引き継ぎます）</span>
+          <button id="logout" type="button" class="link-button">ログアウト</button>
+        </p>
         <form id="join-form">
           <label for="nickname">ニックネーム（1〜16文字）</label>
           <input id="nickname" name="nickname" maxlength="16" required autocomplete="nickname" />
