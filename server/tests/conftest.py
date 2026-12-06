@@ -5,7 +5,7 @@ PostgreSQL（make up）に接続できない場合はスキップする. CI（RE
 
 import asyncio
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
 import asyncpg
@@ -16,11 +16,12 @@ from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-SERVER_DIR = Path(__file__).resolve().parents[2]
+SERVER_DIR = Path(__file__).resolve().parents[1]
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL",
     "postgresql+asyncpg://game:change-me@localhost:5432/territory_test",
 )
+TRUNCATE_ALL = "TRUNCATE refresh_tokens, match_players, matches, users"
 
 
 async def _ensure_database(url: str) -> None:
@@ -40,6 +41,13 @@ async def _ensure_database(url: str) -> None:
             await conn.execute(f'CREATE DATABASE "{u.database}"')
     finally:
         await conn.close()
+
+
+async def _truncate(url: str) -> None:
+    engine = create_async_engine(url)
+    async with engine.begin() as conn:
+        await conn.execute(text(TRUNCATE_ALL))
+    await engine.dispose()
 
 
 @pytest.fixture(scope="session")
@@ -68,5 +76,13 @@ async def db_sessionmaker(database_url: str) -> AsyncIterator[async_sessionmaker
         yield async_sessionmaker(engine, expire_on_commit=False)
     finally:
         async with engine.begin() as conn:
-            await conn.execute(text("TRUNCATE match_players, matches, users"))
+            await conn.execute(text(TRUNCATE_ALL))
         await engine.dispose()
+
+
+@pytest.fixture
+def db_env(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """アプリの DATABASE_URL をテスト用DBに向け、テスト後にデータを消す."""
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    yield
+    asyncio.run(_truncate(database_url))

@@ -43,3 +43,7 @@ class TokenResponse(BaseModel):
     token_type: Literal["bearer"] = "bearer"  # noqa: S105
     expires_in: int
     user: AuthUser
+
+
+class NicknameUpdateRequest(GuestLoginRequest):
+    """ニックネームの変更. 検証ルールはゲストログインと同じ."""

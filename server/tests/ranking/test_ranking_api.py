@@ -2,6 +2,7 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 
+import pytest
 from fakeredis import FakeRedis, FakeServer
 from fastapi.testclient import TestClient
 from redis.asyncio import Redis
@@ -10,6 +11,9 @@ from game_server.config import Settings
 from game_server.main import create_app
 from game_server.ranking.leaderboard import NICKNAME_KEY, RATING_KEY, Leaderboard
 from game_server.session.lobby import Lobby
+
+# ゲストログインでユーザーをDBに登録するため、テスト用DBを使う
+pytestmark = pytest.mark.usefixtures("db_env")
 
 
 @contextmanager
