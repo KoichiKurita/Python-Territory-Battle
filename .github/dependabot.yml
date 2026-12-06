@@ -18,6 +18,9 @@ updates:
     labels: ["dependencies"]
     commit-message:
       prefix: "chore(ci)"
+    groups:
+      actions:
+        patterns: ["*"]  # Actionsの更新は1つのPRにまとめる（同じファイルの隣接行の衝突を防ぐ）
 
   - package-ecosystem: "npm"
     directory: "/client"
