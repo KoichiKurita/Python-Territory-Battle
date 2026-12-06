@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     jwt_ttl_minutes: int = Field(default=60, ge=1, le=24 * 60)
     jwt_issuer: str = "territory-battle"
     jwt_audience: str = "territory-battle-client"
+    refresh_ttl_days: int = Field(default=30, ge=1, le=365)
     bot_fill_seconds: float = Field(default=5.0, gt=0, le=60)
 
     @property
