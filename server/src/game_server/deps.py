@@ -1,6 +1,9 @@
 """アプリ全体で共有する FastAPI の依存関係."""
 
+from collections.abc import AsyncIterator
+
 from fastapi.requests import HTTPConnection
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from game_server.config import Settings
 from game_server.ranking.leaderboard import Leaderboard
@@ -27,3 +30,12 @@ def get_leaderboard(conn: HTTPConnection) -> Leaderboard:
     if not isinstance(leaderboard, Leaderboard):
         raise RuntimeError("アプリにランキングが登録されていません")
     return leaderboard
+
+
+async def get_db_session(conn: HTTPConnection) -> AsyncIterator[AsyncSession]:
+    """リクエストごとのDBセッション. コミットは各エンドポイントで明示的に行う."""
+    sessionmaker = conn.app.state.sessionmaker
+    if not isinstance(sessionmaker, async_sessionmaker):
+        raise RuntimeError("アプリにDBセッションが登録されていません")
+    async with sessionmaker() as session:
+        yield session

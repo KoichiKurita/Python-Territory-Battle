@@ -5,6 +5,8 @@ erDiagram
     users ||--o{ match_players : "参加する"
     matches ||--|{ match_players : "含む"
 
+    users ||--o{ refresh_tokens : "持つ"
+
     users {
         uuid id PK "ゲストユーザーID（JWTのsub）"
         varchar nickname "最新のニックネーム"
@@ -32,6 +34,14 @@ erDiagram
         int rating_before "BotはNULL"
         int rating_after "BotはNULL"
     }
+    refresh_tokens {
+        uuid id PK
+        uuid user_id FK
+        varchar token_hash "SHA-256（平文は保存しない）"
+        timestamptz created_at
+        timestamptz expires_at
+        timestamptz revoked_at "使用済み・失効でセット"
+    }
 ```
 
 ## 方針
@@ -42,3 +52,4 @@ erDiagram
 - CHECK制約：`slot` は1〜4、`score` は0以上、Botなら `user_id` とレーティングはNULL、人間なら必須。`wins` は0以上 `games_played` 以下。
 - 制約名は命名規則（`pk_` / `fk_` / `ck_` / `ix_`）で自動的に付け、マイグレーションで扱いやすくする。
 - マイグレーションはAlembicで管理する。CIでは `alembic check` でモデルとのずれを検出する。
+- リフレッシュトークンはハッシュだけを保存し、使い捨てで交換する。使用済みのトークンが再び使われたら、そのユーザーのトークンをすべて失効させる（ADR-0006）。

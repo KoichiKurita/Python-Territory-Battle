@@ -12,6 +12,9 @@ from game_server.domain import GameConfig
 from game_server.main import create_app
 from game_server.session.lobby import Lobby
 
+# ゲストログインでユーザーをDBに登録するため、テスト用DBを使う
+pytestmark = pytest.mark.usefixtures("db_env")
+
 # 5×5・毎ティック移動・50Hz×1秒（1秒で終わる試合）
 FAST = GameConfig(width=5, height=5, tick_rate=50, move_interval_ticks=1, duration_seconds=1)
 

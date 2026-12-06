@@ -95,3 +95,18 @@ class Match(Base):
     players: Mapped[list[MatchPlayer]] = relationship(
         cascade="all, delete-orphan", order_by=MatchPlayer.slot
     )
+
+
+class RefreshToken(Base):
+    """長期ログイン用のリフレッシュトークン. 平文は保存せず、SHA-256のハッシュだけを持つ."""
+
+    __tablename__ = "refresh_tokens"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
