@@ -216,3 +216,25 @@ input:focus-visible {
 #rating-change {
   color: var(--muted);
 }
+
+
+.account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.account[hidden] {
+  display: none;
+}
+
+.link-button {
+  padding: 4px 8px;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+}
