@@ -13,9 +13,11 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from game_server.ranking.elo import INITIAL_RATING
+from game_server.replays.codec import EncodedEvent
 
 # 制約名を自動で付ける規則. マイグレーションで制約を変更・削除しやすくなる
 NAMING_CONVENTION = {
@@ -79,6 +81,19 @@ class MatchPlayer(Base):
     rating_after: Mapped[int | None]
 
 
+class MatchReplay(Base):
+    """試合の入力ログ. 盤面は保存せず、ゲームルールで再計算する."""
+
+    __tablename__ = "match_replays"
+
+    match_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("matches.id", ondelete="CASCADE"), primary_key=True
+    )
+    rules_version: Mapped[int] = mapped_column(SmallInteger)
+    config: Mapped[dict[str, int]] = mapped_column(JSONB)
+    events: Mapped[list[EncodedEvent]] = mapped_column(JSONB)
+
+
 class Match(Base):
     __tablename__ = "matches"
     __table_args__ = (CheckConstraint("winner_slot BETWEEN 1 AND 4", name="winner_slot_range"),)
@@ -95,6 +110,8 @@ class Match(Base):
     players: Mapped[list[MatchPlayer]] = relationship(
         cascade="all, delete-orphan", order_by=MatchPlayer.slot
     )
+
+    replay: Mapped[MatchReplay | None] = relationship(cascade="all, delete-orphan")
 
 
 class RefreshToken(Base):

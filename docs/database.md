@@ -7,6 +7,8 @@ erDiagram
 
     users ||--o{ refresh_tokens : "持つ"
 
+    matches ||--o| match_replays : "再生できる"
+
     users {
         uuid id PK "ゲストユーザーID（JWTのsub）"
         varchar nickname "最新のニックネーム"
@@ -42,6 +44,12 @@ erDiagram
         timestamptz expires_at
         timestamptz revoked_at "使用済み・失効でセット"
     }
+    match_replays {
+        uuid match_id PK, FK
+        smallint rules_version "ルールのバージョン"
+        jsonb config "試合設定"
+        jsonb events "[ティック, プレイヤー番号, 向き] の配列"
+    }
 ```
 
 ## 方針
@@ -53,3 +61,4 @@ erDiagram
 - 制約名は命名規則（`pk_` / `fk_` / `ck_` / `ix_`）で自動的に付け、マイグレーションで扱いやすくする。
 - マイグレーションはAlembicで管理する。CIでは `alembic check` でモデルとのずれを検出する。
 - リフレッシュトークンはハッシュだけを保存し、使い捨てで交換する。使用済みのトークンが再び使われたら、そのユーザーのトークンをすべて失効させる（ADR-0006）。
+- リプレイは入力ログだけを保存し、盤面はゲームルールで再計算する（ADR-0008）。

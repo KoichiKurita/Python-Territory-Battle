@@ -4,6 +4,7 @@ import uuid
 from dataclasses import dataclass
 
 from game_server.domain import GameResult
+from game_server.replays.log import InputLog
 from game_server.session.room import Room
 
 
@@ -24,6 +25,7 @@ class MatchRecord:
     duration_ticks: int
     winner_slot: int | None
     players: tuple[PlayerRecord, ...]
+    input_log: InputLog | None = None
 
 
 def build_record(room: Room, result: GameResult) -> MatchRecord:
@@ -47,4 +49,5 @@ def build_record(room: Room, result: GameResult) -> MatchRecord:
         duration_ticks=config.duration_ticks,
         winner_slot=None if result.winner is None else slots[result.winner],
         players=players,
+        input_log=room.input_log,
     )

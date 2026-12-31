@@ -7,10 +7,12 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from game_server.db.models import Match, MatchPlayer, User
+from game_server.db.models import Match, MatchPlayer, MatchReplay, User
 from game_server.matches.records import MatchRecord
 from game_server.ranking.elo import Contestant, update_ratings
 from game_server.ranking.types import RatingUpdate
+from game_server.replays.codec import encode_config, encode_events
+from game_server.replays.log import RULES_VERSION, InputLog
 
 
 class MatchRepository:
@@ -89,6 +91,7 @@ class MatchRepository:
                     )
                     for p in record.players
                 ],
+                replay=_to_replay(record.input_log),
             )
         )
         await self._session.flush()
@@ -96,3 +99,18 @@ class MatchRepository:
 
     async def get(self, match_id: uuid.UUID) -> Match | None:
         return await self._session.get(Match, match_id, options=[selectinload(Match.players)])
+
+    async def get_with_replay(self, match_id: uuid.UUID) -> Match | None:
+        return await self._session.get(
+            Match, match_id, options=[selectinload(Match.players), selectinload(Match.replay)]
+        )
+
+
+def _to_replay(log: InputLog | None) -> MatchReplay | None:
+    if log is None:
+        return None
+    return MatchReplay(
+        rules_version=RULES_VERSION,
+        config=encode_config(log.config),
+        events=encode_events(log.events),
+    )
