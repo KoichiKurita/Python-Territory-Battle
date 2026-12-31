@@ -43,7 +43,7 @@ class AuthMessage(_Message):
 
 class JoinMessage(_Message):
     type: Literal["join"]
-    mode: Literal["quick", "bot"] = "quick"
+    mode: Literal["quick", "bot", "resume"] = "quick"
 
 
 class InputMessage(_Message):
@@ -74,6 +74,7 @@ class MatchStartedMessage(_Message):
     height: int
     tick_rate: int
     duration_ticks: int
+    tick: int  # 途中から復帰したときは0より大きい
     players: list[PlayerInfo]
     cells: list[int]  # 盤面全体. 0=空き, 1以上=プレイヤー番号
 

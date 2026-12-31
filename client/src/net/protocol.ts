@@ -1,7 +1,7 @@
 /** サーバーとやり取りするメッセージの型. 仕様: docs/protocol.md */
 
 export type DirectionName = "up" | "down" | "left" | "right";
-export type MatchMode = "quick" | "bot";
+export type MatchMode = "quick" | "bot" | "resume";
 
 const DIRECTIONS: readonly string[] = ["up", "down", "left", "right"];
 
@@ -38,6 +38,7 @@ export interface MatchStartedMessage {
   height: number;
   tick_rate: number;
   duration_ticks: number;
+  tick: number;
   players: PlayerInfo[];
   cells: number[];
 }

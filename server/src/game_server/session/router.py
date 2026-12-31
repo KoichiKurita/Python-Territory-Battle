@@ -34,6 +34,7 @@ INVALID_MESSAGE_TEXT = "入力メッセージとして解釈できません"
 
 CLOSE_BAD_REQUEST = 4400
 CLOSE_UNAUTHORIZED = 4401
+CLOSE_NO_ACTIVE_MATCH = 4404
 CLOSE_TIMEOUT = 4408
 
 
@@ -61,11 +62,18 @@ async def _play(websocket: WebSocket, tokens: TokenService, lobby: Lobby) -> Non
     player_id = PlayerId(str(user.id))
     room: Room | None = None
     try:
-        room = await lobby.find_match(Participant(player_id, user.nickname, conn), join.mode)
+        participant = Participant(player_id, user.nickname, conn)
+        if join.mode == "resume":
+            room = lobby.resume(participant)
+            if room is None:
+                conn.close(CLOSE_NO_ACTIVE_MATCH, "no active match")
+                return
+        else:
+            room = await lobby.find_match(participant, join.mode)
         await _relay_inputs(websocket, conn, room, player_id)
     finally:
         if room is not None:
-            room.disconnect(player_id)  # 試合中なら、以降はBotが代わりに操作する
+            room.disconnect(player_id, conn)  # 試合中なら、復帰するまでBotが操作する
         conn.close(1000, "session ended")
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(writer, timeout=1.0)
@@ -105,7 +113,8 @@ async def _relay_inputs(
     while True:
         message = await _receive(websocket)
         if isinstance(message, InputMessage):
-            room.submit_input(player_id, message)
+            if not conn.is_closing:  # 置き換えられた古い接続からの入力は無視する
+                room.submit_input(player_id, message)
             continue
         invalid += 1
         conn.send(ErrorMessage(code="invalid_message", message=INVALID_MESSAGE_TEXT))

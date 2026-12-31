@@ -238,3 +238,9 @@ input:focus-visible {
   color: var(--accent);
   text-decoration: underline;
 }
+
+#connection-status {
+  min-height: 1.5em;
+  margin: 0 0 8px;
+  color: var(--focus);
+}

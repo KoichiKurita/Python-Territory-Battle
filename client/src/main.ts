@@ -22,6 +22,7 @@ import {
   type ServerMessage,
 } from "./net/protocol";
 import { planSession } from "./net/session";
+import { reconnectDelay } from "./net/reconnect";
 import { GameSocket, wsUrl } from "./net/socket";
 
 function byId<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -48,8 +49,10 @@ const ratingChange = byId("rating-change");
 const resultScores = byId<HTMLOListElement>("result-scores");
 const againButton = byId<HTMLButtonElement>("again");
 const gameRoot = byId("game");
+const connectionStatus = byId("connection-status");
 
 const NICKNAME_KEY = "territory-battle:nickname";
+const IN_MATCH_KEY = "territory-battle:in-match";
 const KEY_TO_DIRECTION: Record<string, DirectionName> = {
   ArrowUp: "up",
   KeyW: "up",
@@ -63,6 +66,8 @@ const KEY_TO_DIRECTION: Record<string, DirectionName> = {
 const CLOSE_MESSAGES: Record<number, string> = {
   1013: "通信が不安定なため切断されました",
   4401: "認証に失敗しました。もう一度お試しください",
+  4404: "試合はすでに終了しています",
+  4409: "別の画面で試合を続けています",
   4408: "時間切れになりました。もう一度お試しください",
 };
 
@@ -72,6 +77,7 @@ let socket: GameSocket | null = null;
 let board: Board | null = null;
 let renderer: Renderer | null = null;
 let matchEnded = false;
+let reconnectAttempt = 0;
 
 void initialize();
 
@@ -116,6 +122,13 @@ async function initialize(): Promise<void> {
   session = await refreshSession().catch(() => null);
   if (session !== null) nicknameInput.value = session.nickname;
   renderAccount();
+  const restored = session;
+  if (restored !== null && wasInMatch()) {
+    setBusy(true);
+    lobbyStatus.textContent = "試合に戻っています…";
+    ratingBefore = await fetchMyRanking(restored.accessToken).catch(() => null);
+    connect(restored, "resume");
+  }
   await refreshRanking();
 }
 
@@ -131,11 +144,7 @@ async function startMatch(nickname: string, mode: MatchMode): Promise<void> {
       mode === "quick"
         ? "対戦相手を探しています（5秒で見つからなければBotと対戦）…"
         : "Botとの対戦を準備しています…";
-    matchEnded = false;
-    socket = new GameSocket(wsUrl(), current.accessToken, mode, {
-      onMessage: handleMessage,
-      onClose: handleClose,
-    });
+    connect(current, mode);
   } catch (error) {
     lobbyStatus.textContent = error instanceof Error ? error.message : "エラーが発生しました";
     setBusy(false);
@@ -176,6 +185,9 @@ function renderAccount(): void {
 function handleMessage(message: ServerMessage): void {
   switch (message.type) {
     case "match_started":
+      reconnectAttempt = 0;
+      connectionStatus.textContent = "";
+      setInMatch(true);
       board = createBoard(message);
       show(matchSection);
       renderer?.destroy();
@@ -197,6 +209,29 @@ function handleMessage(message: ServerMessage): void {
   }
 }
 
+function connect(current: GuestSession, mode: MatchMode): void {
+  matchEnded = false;
+  socket = new GameSocket(wsUrl(), current.accessToken, mode, {
+    onMessage: handleMessage,
+    onClose: handleClose,
+  });
+}
+
+async function resumeMatch(): Promise<void> {
+  try {
+    const current =
+      session !== null && Date.now() < session.expiresAt ? session : await refreshSession();
+    if (current === null) {
+      handleClose(4401);
+      return;
+    }
+    session = current;
+    connect(current, "resume");
+  } catch {
+    handleClose(1006); // オフラインなど. 次の再接続を待つ
+  }
+}
+
 function handleClose(code: number): void {
   socket = null;
   if (matchEnded) {
@@ -204,14 +239,44 @@ function handleClose(code: number): void {
     void showRatingChange();
     return;
   }
+  const delay = board === null ? null : reconnectDelay(code, reconnectAttempt);
+  if (delay !== null) {
+    reconnectAttempt += 1;
+    connectionStatus.textContent = "接続が切れました。再接続しています…（その間はBotが操作します）";
+    window.setTimeout(() => void resumeMatch(), delay);
+    return;
+  }
+  reconnectAttempt = 0;
+  connectionStatus.textContent = "";
+  setInMatch(false);
   teardown();
   show(lobbySection);
   setBusy(false);
   lobbyStatus.textContent = CLOSE_MESSAGES[code] ?? `接続が切れました（コード ${code}）`;
+  void refreshRanking();
+}
+
+/** 試合中かどうかをタブごとに覚えておき、再読み込みしたときに試合へ戻れるようにする */
+function setInMatch(inMatch: boolean): void {
+  try {
+    if (inMatch) sessionStorage.setItem(IN_MATCH_KEY, "1");
+    else sessionStorage.removeItem(IN_MATCH_KEY);
+  } catch {
+    // 使えない環境では、再読み込み後の復帰だけができなくなる
+  }
+}
+
+function wasInMatch(): boolean {
+  try {
+    return sessionStorage.getItem(IN_MATCH_KEY) !== null;
+  } catch {
+    return false;
+  }
 }
 
 function showResult(message: MatchEndedMessage): void {
   matchEnded = true;
+  setInMatch(false);
   const finished = board;
   if (finished !== null) {
     resultTitle.textContent =

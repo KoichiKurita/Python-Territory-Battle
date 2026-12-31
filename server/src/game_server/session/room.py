@@ -8,7 +8,7 @@ import asyncio
 import time
 from collections import deque
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Protocol
 
 from game_server.bot import choose_direction
@@ -53,6 +53,8 @@ class Participant:
     def is_bot(self) -> bool:
         return self.connection is None
 
+
+CLOSE_REPLACED = 4409  # 同じプレイヤーが別の接続で復帰した
 
 type OnFinish = Callable[[Room, GameResult], Awaitable[None]]
 
@@ -100,25 +102,41 @@ class Room:
 
     def start(self) -> None:
         """試合開始を通知し、盤面全体のスナップショットを送る."""
-        config = self._state.config
-        players = [
-            PlayerInfo(index=self._index[pid], player_id=pid, nickname=p.nickname, is_bot=p.is_bot)
-            for pid, p in self._participants.items()
-        ]
-        cells = [self._owner_index(owner) for owner in self._state.cells]
         for pid, conn in self._connections():
-            conn.send(
-                MatchStartedMessage(
-                    room_id=self.room_id,
-                    you=self._index[pid],
-                    width=config.width,
-                    height=config.height,
-                    tick_rate=config.tick_rate,
-                    duration_ticks=config.duration_ticks,
-                    players=players,
-                    cells=cells,
+            conn.send(self._snapshot_for(pid))
+
+    def reconnect(self, player_id: PlayerId, connection: Connection) -> bool:
+        """試合中のプレイヤーを新しい接続で復帰させる. 復帰できなければ False."""
+        participant = self._participants.get(player_id)
+        if self.is_finished or participant is None or participant.is_bot:
+            return False
+        if participant.connection is not None:
+            participant.connection.close(CLOSE_REPLACED, "replaced")
+        self._participants[player_id] = replace(participant, connection=connection)
+        self._bot_controlled.discard(player_id)
+        self._pending.pop(player_id, None)
+        self._last_seq.pop(player_id, None)  # 新しい接続の seq は0から始まる
+        connection.send(self._snapshot_for(player_id))
+        return True
+
+    def _snapshot_for(self, player_id: PlayerId) -> MatchStartedMessage:
+        config = self._state.config
+        return MatchStartedMessage(
+            room_id=self.room_id,
+            you=self._index[player_id],
+            width=config.width,
+            height=config.height,
+            tick_rate=config.tick_rate,
+            duration_ticks=config.duration_ticks,
+            tick=self._state.tick,
+            players=[
+                PlayerInfo(
+                    index=self._index[pid], player_id=pid, nickname=p.nickname, is_bot=p.is_bot
                 )
-            )
+                for pid, p in self._participants.items()
+            ],
+            cells=[self._owner_index(owner) for owner in self._state.cells],
+        )
 
     def submit_input(self, player_id: PlayerId, message: InputMessage) -> bool:
         """入力を検証して次のティックに反映する. 受け付けたら True."""
@@ -136,11 +154,15 @@ class Room:
         self._last_seq[player_id] = message.seq
         return True
 
-    def disconnect(self, player_id: PlayerId) -> None:
-        """切断したプレイヤーは、試合終了までBotが代わりに操作する."""
-        if player_id in self._participants:
-            self._bot_controlled.add(player_id)
-            self._pending.pop(player_id, None)
+    def disconnect(self, player_id: PlayerId, connection: Connection | None = None) -> None:
+        """切断したプレイヤーは、復帰するか試合が終わるまでBotが代わりに操作する."""
+        participant = self._participants.get(player_id)
+        if participant is None:
+            return
+        if connection is not None and participant.connection is not connection:
+            return  # すでに新しい接続で復帰している（古い接続の後始末）
+        self._bot_controlled.add(player_id)
+        self._pending.pop(player_id, None)
 
     def advance(self) -> None:
         """1ティック進めて、全員に差分を配信する."""
