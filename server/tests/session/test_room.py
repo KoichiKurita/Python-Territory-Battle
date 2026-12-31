@@ -140,3 +140,39 @@ async def test_run_plays_to_the_end_and_notifies() -> None:
     assert conn.closed == (1000, "match finished")
     assert isinstance(conn.sent[0], MatchStartedMessage)
     assert isinstance(conn.sent[-1], MatchEndedMessage)
+
+
+def test_reconnect_restores_control_and_sends_snapshot() -> None:
+    room, old = make_room()
+    room.submit_input(ALICE, move(seq=10))
+    room.advance()
+    room.disconnect(ALICE, old)
+    assert room.is_bot_controlled(ALICE)
+
+    new = FakeConnection()
+    assert room.reconnect(ALICE, new)
+
+    assert not room.is_bot_controlled(ALICE)
+    [snapshot] = new.sent
+    assert isinstance(snapshot, MatchStartedMessage)
+    assert snapshot.tick == 1
+    assert room.submit_input(ALICE, move(seq=0))  # seq は0から数え直す
+
+
+def test_late_disconnect_of_old_connection_is_ignored() -> None:
+    room, old = make_room()
+    new = FakeConnection()
+    assert room.reconnect(ALICE, new)
+    assert old.closed == (4409, "replaced")
+
+    room.disconnect(ALICE, old)
+    assert not room.is_bot_controlled(ALICE)
+
+
+def test_reconnect_is_rejected_for_bot_unknown_or_finished() -> None:
+    room, _ = make_room()
+    assert not room.reconnect(BOT, FakeConnection())
+    assert not room.reconnect(PlayerId("mallory"), FakeConnection())
+    while not room.is_finished:
+        room.advance()
+    assert not room.reconnect(ALICE, FakeConnection())

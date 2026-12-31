@@ -18,10 +18,12 @@ pytestmark = pytest.mark.usefixtures("db_env")
 # 5×5・毎ティック移動・50Hz×1秒（1秒で終わる試合）
 FAST = GameConfig(width=5, height=5, tick_rate=50, move_interval_ticks=1, duration_seconds=1)
 
+LONG = GameConfig(width=5, height=5, tick_rate=50, move_interval_ticks=1, duration_seconds=10)
+
 
 @contextmanager
-def make_client(bot_fill_seconds: float = 0.1) -> Iterator[TestClient]:
-    lobby = Lobby(config=FAST, bot_fill_seconds=bot_fill_seconds)
+def make_client(bot_fill_seconds: float = 0.1, config: GameConfig = FAST) -> Iterator[TestClient]:
+    lobby = Lobby(config=config, bot_fill_seconds=bot_fill_seconds)
     with TestClient(create_app(Settings(_env_file=None), lobby=lobby)) as client:
         yield client
 
@@ -103,3 +105,25 @@ def test_invalid_message_returns_error() -> None:
         ws.send_text("garbage")
         messages = receive_until(ws, "error")
         assert messages[-1]["code"] == "invalid_message"
+
+
+@pytest.mark.parametrize("mode", ["resume", "bot"])
+def test_player_returns_to_the_same_room(mode: str) -> None:
+    with make_client(config=LONG) as client:
+        token = guest_token(client)
+        with client.websocket_connect("/ws/play") as ws:
+            join(ws, token, "bot")
+            room_id = ws.receive_json()["room_id"]
+        with client.websocket_connect("/ws/play") as ws:
+            join(ws, token, mode)
+            resumed = ws.receive_json()
+            assert resumed["type"] == "match_started"
+            assert resumed["room_id"] == room_id
+
+
+def test_resume_without_active_match_is_closed_with_4404() -> None:
+    with make_client() as client, client.websocket_connect("/ws/play") as ws:
+        join(ws, guest_token(client), "resume")
+        with pytest.raises(WebSocketDisconnect) as exc:
+            ws.receive_json()
+        assert exc.value.code == 4404

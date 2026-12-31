@@ -32,7 +32,7 @@ export function createBoard(message: MatchStartedMessage): Board {
     players: message.players,
     cells: [...message.cells],
     positions: new Map(),
-    tick: 0,
+    tick: message.tick,
     lastSeq: -1,
   };
 }

@@ -11,6 +11,7 @@ const started: MatchStartedMessage = {
   height: 2,
   tick_rate: 10,
   duration_ticks: 50,
+  tick: 0,
   players: [
     { index: 1, player_id: "a", nickname: "Ko1", is_bot: false },
     { index: 2, player_id: "b", nickname: "Bot", is_bot: true },
