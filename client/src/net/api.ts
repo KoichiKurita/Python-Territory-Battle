@@ -24,6 +24,13 @@ const EXPIRY_MARGIN_SECONDS = 60; // 期限ぎりぎりのトークンは使わ�
 const NICKNAME_ERROR =
   "ニックネームは1〜16文字で入力してください（改行などの制御文字は使えません）";
 
+/** レート制限（429）なら、待つ秒数を伝えるエラーを投げる */
+function rejectIfRateLimited(res: Response): void {
+  if (res.status !== 429) return;
+  const seconds = res.headers.get("Retry-After") ?? "60";
+  throw new Error(`アクセスが集中しています。${seconds}秒ほど待ってからお試しください`);
+}
+
 function toSession(body: TokenResponseBody): GuestSession {
   return {
     accessToken: body.access_token,
@@ -41,6 +48,7 @@ export async function guestLogin(nickname: string): Promise<GuestSession> {
     body: JSON.stringify({ nickname }),
   });
   if (res.status === 422) throw new Error(NICKNAME_ERROR);
+  rejectIfRateLimited(res);
   if (!res.ok) throw new Error(`ログインに失敗しました（${res.status}）`);
   return toSession((await res.json()) as TokenResponseBody);
 }
@@ -50,6 +58,7 @@ export async function refreshSession(): Promise<GuestSession | null> {
   const run = async (): Promise<GuestSession | null> => {
     const res = await fetch("/api/auth/refresh", { method: "POST" });
     if (res.status === 401) return null;
+    rejectIfRateLimited(res);
     if (!res.ok) throw new Error(`ログイン状態を確認できません（${res.status}）`);
     return toSession((await res.json()) as TokenResponseBody);
   };

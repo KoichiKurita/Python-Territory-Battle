@@ -21,12 +21,17 @@ from game_server.auth.tokens import TokenService
 from game_server.config import Settings
 from game_server.db.models import User
 from game_server.deps import get_app_settings
+from game_server.ratelimit.dependencies import rate_limit
+from game_server.ratelimit.limiter import Rule
 
 router = APIRouter(prefix="/api", tags=["auth"])
 
 REFRESH_COOKIE = "tb_refresh"
 REFRESH_COOKIE_PATH = "/api/auth"  # リフレッシュ・ログアウトのAPIにだけ送られる
 
+# 同じ回線を共有する人たち（会社・学校など）も遊べるよう、余裕を持たせる
+GUEST_RULE = Rule("guest", capacity=10, per_minute=10)
+REFRESH_RULE = Rule("refresh", capacity=30, per_minute=60)
 Tokens = Annotated[TokenService, Depends(get_token_service)]
 Store = Annotated[SessionStore, Depends(get_session_store)]
 AppSettings = Annotated[Settings, Depends(get_app_settings)]
@@ -34,7 +39,11 @@ CurrentUser = Annotated[AuthUser, Depends(get_current_user)]
 RefreshCookie = Annotated[str | None, Cookie(alias=REFRESH_COOKIE)]
 
 
-@router.post("/auth/guest", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/auth/guest",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit(GUEST_RULE))],
+)
 async def login_as_guest(
     body: GuestLoginRequest,
     response: Response,
@@ -50,7 +59,7 @@ async def login_as_guest(
     return _token_response(tokens, user)
 
 
-@router.post("/auth/refresh")
+@router.post("/auth/refresh", dependencies=[Depends(rate_limit(REFRESH_RULE))])
 async def refresh(
     response: Response,
     tokens: Tokens,

@@ -24,6 +24,12 @@ TEST_DATABASE_URL = os.environ.get(
 TRUNCATE_ALL = "TRUNCATE refresh_tokens, match_replays, match_players, matches, users"
 
 
+@pytest.fixture(autouse=True)
+def _disable_rate_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    """テストでは短時間に何度もログインするため、既定では無効にする."""
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "false")
+
+
 async def _ensure_database(url: str) -> None:
     """テスト用のデータベースがなければ作る."""
     u = make_url(url)
