@@ -13,7 +13,7 @@ from game_server.auth.tokens import InvalidTokenError, TokenService
 from game_server.deps import get_lobby
 from game_server.domain import PlayerId
 from game_server.session.connection import WebSocketConnection
-from game_server.session.lobby import Lobby
+from game_server.session.lobby import Lobby, SupersededError
 from game_server.session.protocol import (
     AuthMessage,
     ClientMessage,
@@ -22,7 +22,7 @@ from game_server.session.protocol import (
     JoinMessage,
     client_message_adapter,
 )
-from game_server.session.room import Participant, Room
+from game_server.session.room import CLOSE_REPLACED, Participant, Room
 
 router = APIRouter()
 
@@ -69,7 +69,11 @@ async def _play(websocket: WebSocket, tokens: TokenService, lobby: Lobby) -> Non
                 conn.close(CLOSE_NO_ACTIVE_MATCH, "no active match")
                 return
         else:
-            room = await lobby.find_match(participant, join.mode)
+            try:
+                room = await lobby.find_match(participant, join.mode)
+            except SupersededError:
+                conn.close(CLOSE_REPLACED, "replaced")
+                return
         await _relay_inputs(websocket, conn, room, player_id)
     finally:
         if room is not None:
