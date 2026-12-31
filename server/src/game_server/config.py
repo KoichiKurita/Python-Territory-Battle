@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     jwt_audience: str = "territory-battle-client"
     refresh_ttl_days: int = Field(default=30, ge=1, le=365)
     bot_fill_seconds: float = Field(default=5.0, gt=0, le=60)
+    rate_limit_enabled: bool = True
 
     @property
     def is_production(self) -> bool:

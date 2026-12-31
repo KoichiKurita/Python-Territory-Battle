@@ -15,6 +15,7 @@ from game_server.matches.recorder import MatchRecorder
 from game_server.ranking.leaderboard import Leaderboard
 from game_server.ranking.ratings import RatingReader
 from game_server.ranking.router import router as ranking_router
+from game_server.ratelimit.limiter import RateLimiter
 from game_server.replays.router import router as replay_router
 from game_server.session.lobby import Lobby
 from game_server.session.router import router as session_router
@@ -43,7 +44,7 @@ def create_app(settings: Settings | None = None, lobby: Lobby | None = None) -> 
     # 本番ではAPI仕様を公開しない（攻撃面を減らす）
     app = FastAPI(
         title="Territory Battle Game Server",
-        version="0.1.0",
+        version="0.2.0",
         docs_url=None if app_settings.is_production else "/docs",
         redoc_url=None,
         openapi_url=None if app_settings.is_production else "/openapi.json",
@@ -53,6 +54,7 @@ def create_app(settings: Settings | None = None, lobby: Lobby | None = None) -> 
     app.state.lobby = app_lobby
     app.state.sessionmaker = sessionmaker
     app.state.leaderboard = leaderboard
+    app.state.rate_limiter = RateLimiter(redis, enabled=app_settings.rate_limit_enabled)
     app.include_router(auth_router)
     app.include_router(session_router)
     app.include_router(ranking_router)
