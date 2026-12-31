@@ -54,7 +54,32 @@
         <ol id="result-scores" class="scores"></ol>
         <div class="buttons">
           <button id="again" type="button">もう一度遊ぶ</button>
+          <a id="replay-link" class="button-link" href="/" hidden>リプレイを見る</a>
         </div>
+      </section>
+
+      <section id="replay" class="panel" hidden>
+        <h2>リプレイ</h2>
+        <p id="replay-status" role="status" aria-live="polite"></p>
+        <div id="replay-player" hidden>
+          <ol id="replay-scores" class="scores"></ol>
+          <div id="replay-game" class="board"></div>
+          <input id="replay-seek" type="range" min="0" value="0" aria-label="再生位置" />
+          <div class="replay-controls">
+            <button id="replay-toggle" type="button">一時停止</button>
+            <span id="replay-time"></span>
+            <label>
+              速度
+              <select id="replay-speed">
+                <option value="1">1倍</option>
+                <option value="2" selected>2倍</option>
+                <option value="4">4倍</option>
+              </select>
+            </label>
+            <button id="replay-copy" type="button" class="link-button">URLをコピー</button>
+          </div>
+        </div>
+        <p><a href="/">ロビーへ</a></p>
       </section>
     </main>
     <script type="module" src="/src/main.ts"></script>

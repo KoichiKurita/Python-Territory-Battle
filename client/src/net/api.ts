@@ -1,3 +1,5 @@
+import type { Replay } from "../game/replay";
+
 export interface GuestSession {
   accessToken: string;
   userId: string;
@@ -88,4 +90,13 @@ export async function fetchMyRanking(token: string): Promise<RankingEntry | null
     throw new Error(`順位を取得できません（${res.status}）`);
   }
   return ((await res.json()) as { entry: RankingEntry | null }).entry;
+}
+
+
+export async function fetchReplay(matchId: string): Promise<Replay> {
+  const res = await fetch(`/api/replays/${encodeURIComponent(matchId)}`);
+  if (res.status === 404 || res.status === 422) throw new Error("リプレイが見つかりません");
+  if (res.status === 410) throw new Error("ゲームのルールが変わったため、この試合は再生できません");
+  if (!res.ok) throw new Error(`リプレイを取得できません（${res.status}）`);
+  return (await res.json()) as Replay;
 }
