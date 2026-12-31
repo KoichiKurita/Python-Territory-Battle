@@ -14,7 +14,7 @@
 
 - **サーバー権威型のリアルタイム対戦**：20Hzのティックループ。入力はシーケンス番号とレート制限で検証し、盤面は差分だけを配信する
 - **純粋関数のドメイン層**：ゲームのルールは `step(state, inputs) -> state` の決定論的な関数。Hypothesisによるプロパティベーステストで不変条件を検証している（[ADR-0001](docs/adr/0001-pure-domain-layer.md)）
-- **Bot・マッチング**：相手が5秒以内に見つからなければBotと対戦する。切断中はBotが代わりに操作し、再接続すると試合に戻れる（[ADR-0007](docs/adr/0007-reconnect.md)）
+- **Bot・マッチング**：レートの近い相手と組み、許容する差を待ち時間に応じて広げる。5秒以内に見つからなければBotと対戦する（[ADR-0009](docs/adr/0009-rating-based-matchmaking.md)）。切断中はBotが代わりに操作し、再接続すると試合に戻れる（[ADR-0007](docs/adr/0007-reconnect.md)）
 - **リプレイ**：盤面ではなく入力ログだけ（1試合あたり約1.3KB）を保存し、決定論的なドメイン層で再現する。URLで共有できる（[ADR-0008](docs/adr/0008-replay-from-input-log.md)）
 - **Eloレーティングとランキング**：試合結果と同じトランザクションで更新し、Redisの Sorted Set で順位を出す。RedisはDBから作り直せる（[ADR-0005](docs/adr/0005-rating-and-leaderboard.md)）
 - **セキュリティ**：JWTのアルゴリズムを固定（alg: none 攻撃をテストで確認）、ニックネームの正規化と制御文字の拒否、CSP・HSTS、SSHは鍵のみ、秘密情報はリポジトリに置かない

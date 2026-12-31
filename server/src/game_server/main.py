@@ -13,6 +13,7 @@ from game_server.db.cache import create_redis
 from game_server.db.engine import create_db_engine, create_sessionmaker
 from game_server.matches.recorder import MatchRecorder
 from game_server.ranking.leaderboard import Leaderboard
+from game_server.ranking.ratings import RatingReader
 from game_server.ranking.router import router as ranking_router
 from game_server.replays.router import router as replay_router
 from game_server.session.lobby import Lobby
@@ -28,6 +29,7 @@ def create_app(settings: Settings | None = None, lobby: Lobby | None = None) -> 
     leaderboard = Leaderboard(redis)
     app_lobby = lobby or Lobby(
         bot_fill_seconds=app_settings.bot_fill_seconds,
+        rating_of=RatingReader(sessionmaker),
         on_finish=MatchRecorder(sessionmaker, leaderboard=leaderboard),
     )
 
