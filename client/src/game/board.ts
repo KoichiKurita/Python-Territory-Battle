@@ -5,6 +5,8 @@ import type {
   StateMessage,
 } from "../net/protocol";
 
+export type BoardPlayer = Pick<PlayerInfo, "index" | "nickname" | "is_bot">;
+
 /** クライアント側の盤面. サーバーから届く差分を反映していく. */
 export interface Board {
   readonly width: number;
@@ -12,7 +14,7 @@ export interface Board {
   readonly you: number;
   readonly tickRate: number;
   readonly durationTicks: number;
-  readonly players: readonly PlayerInfo[];
+  readonly players: readonly BoardPlayer[];
   readonly cells: number[];
   readonly positions: Map<number, PlayerPosition>;
   tick: number;
@@ -40,17 +42,26 @@ export function createBoard(message: MatchStartedMessage): Board {
 /** 差分を反映する. 毎ティック呼ばれるので、オブジェクトを直接更新して負荷を抑える. */
 export function applyState(board: Board, message: StateMessage): void {
   if (message.tick <= board.tick) return; // 古いティックは無視する
-  for (const [index, owner] of message.changed) {
+  applyChanges(board, message.players, message.changed);
+  board.tick = message.tick;
+  board.lastSeq = message.last_seq;
+}
+
+/** 色が変わったマスとプレイヤーの位置を反映する（対戦・リプレイで共通） */
+export function applyChanges(
+  board: Board,
+  players: readonly PlayerPosition[],
+  changed: readonly [number, number][],
+): void {
+  for (const [index, owner] of changed) {
     if (index >= 0 && index < board.cells.length) {
       board.cells[index] = owner;
     }
   }
   board.positions.clear();
-  for (const p of message.players) {
+  for (const p of players) {
     board.positions.set(p.index, p);
   }
-  board.tick = message.tick;
-  board.lastSeq = message.last_seq;
 }
 
 /** プレイヤー番号順のスコア（塗ったマス数） */

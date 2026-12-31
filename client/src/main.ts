@@ -1,7 +1,6 @@
 import "./style.css";
 
 import { applyState, type Board, countScores, createBoard, remainingSeconds } from "./game/board";
-import { playerColor, toCss } from "./game/colors";
 import { formatRatingChange } from "./game/rating";
 import { createRenderer, type Renderer } from "./game/renderer";
 import {
@@ -24,16 +23,15 @@ import {
 import { planSession } from "./net/session";
 import { reconnectDelay } from "./net/reconnect";
 import { GameSocket, wsUrl } from "./net/socket";
+import { byId } from "./ui/dom";
+import { openReplay, replayUrl, requestedReplay } from "./ui/replay-view";
+import { renderScores } from "./ui/scores";
 
-function byId<T extends HTMLElement = HTMLElement>(id: string): T {
-  const el = document.getElementById(id);
-  if (el === null) throw new Error(`#${id} が見つかりません`);
-  return el as T;
-}
 
 const lobbySection = byId("lobby");
 const matchSection = byId("match");
 const resultSection = byId("result");
+const replaySection = byId("replay");
 const account = byId("account");
 const accountName = byId("account-name");
 const logoutButton = byId<HTMLButtonElement>("logout");
@@ -48,6 +46,7 @@ const resultTitle = byId("result-title");
 const ratingChange = byId("rating-change");
 const resultScores = byId<HTMLOListElement>("result-scores");
 const againButton = byId<HTMLButtonElement>("again");
+const replayLink = byId<HTMLAnchorElement>("replay-link");
 const gameRoot = byId("game");
 const connectionStatus = byId("connection-status");
 
@@ -78,6 +77,7 @@ let board: Board | null = null;
 let renderer: Renderer | null = null;
 let matchEnded = false;
 let reconnectAttempt = 0;
+let roomId = "";
 
 void initialize();
 
@@ -118,6 +118,12 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-directi
 
 /** ページを開いたとき、Cookieからログイン状態を復元する */
 async function initialize(): Promise<void> {
+  const replayId = requestedReplay();
+  if (replayId !== null) {
+    show(replaySection);
+    await openReplay(replayId);
+    return;
+  }
   nicknameInput.value = readStorage(NICKNAME_KEY) ?? "";
   session = await refreshSession().catch(() => null);
   if (session !== null) nicknameInput.value = session.nickname;
@@ -188,6 +194,7 @@ function handleMessage(message: ServerMessage): void {
       reconnectAttempt = 0;
       connectionStatus.textContent = "";
       setInMatch(true);
+      roomId = message.room_id;
       board = createBoard(message);
       show(matchSection);
       renderer?.destroy();
@@ -236,6 +243,8 @@ function handleClose(code: number): void {
   socket = null;
   if (matchEnded) {
     // サーバーは試合結果の保存とランキングへの反映を終えてから切断するので、ここで取得する
+    replayLink.href = replayUrl(roomId);
+    replayLink.hidden = false;
     void showRatingChange();
     return;
   }
@@ -284,6 +293,7 @@ function showResult(message: MatchEndedMessage): void {
     renderScores(resultScores, finished, message.scores);
   }
   ratingChange.textContent = "レーティングを集計中…";
+  replayLink.hidden = true; // 結果の保存が終わったら表示する
   teardown();
   show(resultSection);
   againButton.focus();
@@ -336,24 +346,6 @@ function renderHud(current: Board): void {
   renderScores(scoreList, current, countScores(current));
 }
 
-function renderScores(list: HTMLOListElement, current: Board, scores: number[]): void {
-  list.replaceChildren(
-    ...current.players.map((p) => {
-      const item = document.createElement("li");
-      const swatch = document.createElement("span");
-      swatch.className = "swatch";
-      swatch.style.backgroundColor = toCss(playerColor(p.index));
-      const name = document.createElement("span");
-      // ユーザーが入力した文字列は textContent で表示する（XSS対策）
-      name.textContent = `${p.nickname}${p.is_bot ? "（Bot）" : ""}${p.index === current.you ? "（あなた）" : ""}`;
-      const score = document.createElement("span");
-      score.className = "score";
-      score.textContent = String(scores[p.index - 1] ?? 0);
-      item.append(swatch, name, score);
-      return item;
-    }),
-  );
-}
 
 function teardown(): void {
   renderer?.destroy();
@@ -362,7 +354,7 @@ function teardown(): void {
 }
 
 function show(section: HTMLElement): void {
-  for (const s of [lobbySection, matchSection, resultSection]) {
+  for (const s of [lobbySection, matchSection, resultSection, replaySection]) {
     s.hidden = s !== section;
   }
 }
