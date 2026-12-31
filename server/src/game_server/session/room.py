@@ -7,7 +7,7 @@
 import asyncio
 import time
 from collections import deque
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Protocol
 
@@ -22,6 +22,7 @@ from game_server.domain import (
     new_game,
     step,
 )
+from game_server.replays.log import InputEvent, InputLog
 from game_server.session.protocol import (
     InputMessage,
     MatchEndedMessage,
@@ -80,6 +81,7 @@ class Room:
         self._input_times: dict[PlayerId, deque[float]] = {
             p.player_id: deque() for p in participants
         }
+        self._events: list[InputEvent] = []  # リプレイ用の入力ログ
         self._max_inputs_per_second = max_inputs_per_second
         self._on_finish = on_finish
         self._now = now  # テストで時計を差し替えられるようにする
@@ -96,6 +98,11 @@ class Room:
     def participants(self) -> tuple[Participant, ...]:
         """参加者（並び順＝プレイヤー番号の順）."""
         return tuple(self._participants.values())
+
+    @property
+    def input_log(self) -> InputLog:
+        """これまでに反映した入力（Botの操作も含む）. これだけで試合を再現できる."""
+        return InputLog(self._state.config, len(self._participants), tuple(self._events))
 
     def is_bot_controlled(self, player_id: PlayerId) -> bool:
         return player_id in self._bot_controlled
@@ -176,10 +183,20 @@ class Room:
             for pid in self._bot_controlled:
                 inputs[pid] = choose_direction(before, pid)
 
+        self._record(before, inputs)
         self._state = step(before, inputs)
         self._broadcast_state(before)
         if self.is_finished:
             self._broadcast_result()
+
+    def _record(self, before: GameState, inputs: Mapping[PlayerId, Direction]) -> None:
+        """向きが実際に変わる入力だけを記録する."""
+        for p in before.players:
+            direction = inputs.get(p.player_id, p.direction)
+            if direction is not p.direction:
+                self._events.append(
+                    InputEvent(before.tick + 1, self._index[p.player_id], direction)
+                )
 
     async def run(self) -> GameResult:
         """試合を最後まで進める. 遅れが積み重ならないよう、目標時刻を基準に待つ."""
