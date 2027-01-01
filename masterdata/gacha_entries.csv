@@ -1,0 +1,13 @@
+gacha_id,item_id,weight
+standard,marker_circle,1300
+standard,marker_triangle,1300
+standard,marker_diamond,1300
+standard,marker_cross,1300
+standard,marker_ring,1300
+standard,marker_stripe,1300
+standard,marker_star,450
+standard,marker_heart,450
+standard,marker_moon,450
+standard,marker_hexagon,450
+standard,marker_crown,200
+standard,marker_bolt,200

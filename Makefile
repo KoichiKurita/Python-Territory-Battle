@@ -1,4 +1,4 @@
-.PHONY: up down logs ps dev test lint fmt check simulate play client-install client-dev client-check migrate migration rebuild-ranking
+.PHONY: up down logs ps dev test lint fmt check simulate play client-install client-dev client-check migrate migration rebuild-ranking master master-check
 
 up:
 	docker compose up -d --wait
@@ -24,7 +24,7 @@ lint:
 fmt:
 	cd server && uv run ruff format . && uv run ruff check --fix . && uv run ruff format .
 
-check: lint test client-check
+check: lint master-check test client-check
 
 simulate:
 	cd server && uv run python -m game_server.bot.simulate
@@ -50,3 +50,9 @@ migration:
 
 rebuild-ranking:
 	cd server && uv run python -m game_server.ranking.rebuild
+
+master:
+	cd server && uv run python -m game_server.masterdata.build
+
+master-check:
+	cd server && uv run python -m game_server.masterdata.build --check
