@@ -1,0 +1,13 @@
+id,name,rarity,shape
+marker_circle,まる,N,circle
+marker_triangle,さんかく,N,triangle
+marker_diamond,ひしがた,N,diamond
+marker_cross,クロス,N,cross
+marker_ring,リング,N,ring
+marker_stripe,ストライプ,N,stripe
+marker_star,スター,R,star
+marker_heart,ハート,R,heart
+marker_moon,ムーン,R,moon
+marker_hexagon,ヘキサゴン,R,hexagon
+marker_crown,クラウン,SR,crown
+marker_bolt,サンダー,SR,bolt

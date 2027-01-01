@@ -11,6 +11,7 @@ from game_server.auth.router import router as auth_router
 from game_server.config import Settings, get_settings
 from game_server.db.cache import create_redis
 from game_server.db.engine import create_db_engine, create_sessionmaker
+from game_server.masterdata.router import router as master_router
 from game_server.matches.recorder import MatchRecorder
 from game_server.ranking.leaderboard import Leaderboard
 from game_server.ranking.ratings import RatingReader
@@ -59,6 +60,7 @@ def create_app(settings: Settings | None = None, lobby: Lobby | None = None) -> 
     app.include_router(session_router)
     app.include_router(ranking_router)
     app.include_router(replay_router)
+    app.include_router(master_router)
 
     @app.get("/health")
     async def health() -> dict[str, str]:

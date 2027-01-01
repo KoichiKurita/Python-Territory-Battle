@@ -47,6 +47,7 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy src tests
+      - run: uv run python -m game_server.masterdata.build --check
       - run: uv run pytest
       - name: Check migrations match models
         run: uv run alembic upgrade head && uv run alembic check

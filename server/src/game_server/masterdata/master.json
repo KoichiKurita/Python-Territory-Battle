@@ -1,0 +1,148 @@
+{
+  "items": [
+    {
+      "id": "marker_circle",
+      "name": "まる",
+      "rarity": "N",
+      "shape": "circle"
+    },
+    {
+      "id": "marker_triangle",
+      "name": "さんかく",
+      "rarity": "N",
+      "shape": "triangle"
+    },
+    {
+      "id": "marker_diamond",
+      "name": "ひしがた",
+      "rarity": "N",
+      "shape": "diamond"
+    },
+    {
+      "id": "marker_cross",
+      "name": "クロス",
+      "rarity": "N",
+      "shape": "cross"
+    },
+    {
+      "id": "marker_ring",
+      "name": "リング",
+      "rarity": "N",
+      "shape": "ring"
+    },
+    {
+      "id": "marker_stripe",
+      "name": "ストライプ",
+      "rarity": "N",
+      "shape": "stripe"
+    },
+    {
+      "id": "marker_star",
+      "name": "スター",
+      "rarity": "R",
+      "shape": "star"
+    },
+    {
+      "id": "marker_heart",
+      "name": "ハート",
+      "rarity": "R",
+      "shape": "heart"
+    },
+    {
+      "id": "marker_moon",
+      "name": "ムーン",
+      "rarity": "R",
+      "shape": "moon"
+    },
+    {
+      "id": "marker_hexagon",
+      "name": "ヘキサゴン",
+      "rarity": "R",
+      "shape": "hexagon"
+    },
+    {
+      "id": "marker_crown",
+      "name": "クラウン",
+      "rarity": "SR",
+      "shape": "crown"
+    },
+    {
+      "id": "marker_bolt",
+      "name": "サンダー",
+      "rarity": "SR",
+      "shape": "bolt"
+    }
+  ],
+  "gachas": [
+    {
+      "id": "standard",
+      "name": "スタンダードガチャ",
+      "cost": 100,
+      "pity": 50,
+      "starts_at": "2027-01-01T00:00:00+09:00",
+      "ends_at": null
+    }
+  ],
+  "gacha_entries": [
+    {
+      "gacha_id": "standard",
+      "item_id": "marker_circle",
+      "weight": 1300
+    },
+    {
+      "gacha_id": "standard",
+      "item_id": "marker_triangle",
+      "weight": 1300
+    },
+    {
+      "gacha_id": "standard",
+      "item_id": "marker_diamond",
+      "weight": 1300
+    },
+    {
+      "gacha_id": "standard",
+      "item_id": "marker_cross",
+      "weight": 1300
+    },
+    {
+      "gacha_id": "standard",
+      "item_id": "marker_ring",
+      "weight": 1300
+    },
+    {
+      "gacha_id": "standard",
+      "item_id": "marker_stripe",
+      "weight": 1300
+    },
+    {
+      "gacha_id": "standard",
+      "item_id": "marker_star",
+      "weight": 450
+    },
+    {
+      "gacha_id": "standard",
+      "item_id": "marker_heart",
+      "weight": 450
+    },
+    {
+      "gacha_id": "standard",
+      "item_id": "marker_moon",
+      "weight": 450
+    },
+    {
+      "gacha_id": "standard",
+      "item_id": "marker_hexagon",
+      "weight": 450
+    },
+    {
+      "gacha_id": "standard",
+      "item_id": "marker_crown",
+      "weight": 200
+    },
+    {
+      "gacha_id": "standard",
+      "item_id": "marker_bolt",
+      "weight": 200
+    }
+  ]
+}

@@ -19,6 +19,7 @@
 - **Eloレーティングとランキング**：試合結果と同じトランザクションで更新し、Redisの Sorted Set で順位を出す。RedisはDBから作り直せる（[ADR-0005](docs/adr/0005-rating-and-leaderboard.md)）
 リフレッシュトークンの使い捨て交換と再利用検知（[ADR-0006](docs/adr/0006-refresh-token-rotation.md)）、認証APIのレート制限（[ADR-0010](docs/adr/0010-rate-limit.md)）、
 - **セキュリティ**：JWTのアルゴリズムを固定（alg: none 攻撃をテストで確認）、ニックネームの正規化と制御文字の拒否、CSP・HSTS、SSHは鍵のみ、秘密情報はリポジトリに置かない
+- **マスターデータ**：企画職がCSVを編集し、`make master` が誤りを行番号と直し方付きで報告する。検証を通ったデータだけが反映される（[手順書](docs/master-data.md)・[ADR-0011](docs/adr/0011-master-data-pipeline.md)）
 - **運用**：CI（ruff / mypy strict / pytest / Vitest / alembic check）、Dependabot、main へのマージで自動デプロイ、ヘルスチェック、毎日のバックアップ
 
 ## 構成
@@ -75,7 +76,7 @@ make down             # 停止
 ## ドキュメント
 
 - [ゲームルール](docs/game-rules.md) / [通信プロトコル](docs/protocol.md) / [データベース設計](docs/database.md)
-- 設計判断（ADR）：[0001 ドメイン層](docs/adr/0001-pure-domain-layer.md) / [0002 認証](docs/adr/0002-guest-auth-jwt.md) / [0003 マッチング](docs/adr/0003-in-memory-lobby.md) / [0004 クライアント](docs/adr/0004-client-architecture.md) / [0005 ランキング](docs/adr/0005-rating-and-leaderboard.md)
+- [設計判断の一覧（ADR）](docs/adr) / [マスターデータの編集手順](docs/master-data.md)
 - [運用手順書](docs/operations/runbook.md) / [開発ルール](CONTRIBUTING.md) / [セキュリティポリシー](SECURITY.md)
 
 ## ライセンス
