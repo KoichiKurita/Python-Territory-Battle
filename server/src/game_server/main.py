@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Response
 from sqlalchemy import text
 
+from game_server.admin.router import router as admin_router
 from game_server.auth.router import router as auth_router
 from game_server.config import Settings, get_settings
 from game_server.db.cache import create_redis
@@ -61,6 +62,7 @@ def create_app(settings: Settings | None = None, lobby: Lobby | None = None) -> 
     app.include_router(ranking_router)
     app.include_router(replay_router)
     app.include_router(master_router)
+    app.include_router(admin_router)
 
     @app.get("/health")
     async def health() -> dict[str, str]:
