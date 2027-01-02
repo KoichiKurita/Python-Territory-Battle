@@ -21,7 +21,10 @@ TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL",
     "postgresql+asyncpg://game:change-me@localhost:5432/territory_test",
 )
-TRUNCATE_ALL = "TRUNCATE refresh_tokens, match_replays, match_players, matches, users"
+TRUNCATE_ALL = (
+    "TRUNCATE refresh_tokens, match_replays, match_players, matches, users,"
+    " admin_sessions, admin_audit_logs, admins"
+)
 
 
 @pytest.fixture(autouse=True)

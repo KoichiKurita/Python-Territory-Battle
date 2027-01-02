@@ -21,20 +21,25 @@ def client_key(host: str) -> str:
     return str(ip_network((address, 64), strict=False))
 
 
+async def enforce(request: Request, rule: Rule, key: str) -> None:
+    """1回分を消費し、上限を超えていたら429を返す."""
+    limiter = request.app.state.rate_limiter
+    if not isinstance(limiter, RateLimiter):
+        raise RuntimeError("アプリにレート制限が登録されていません")
+    retry_after = await limiter.retry_after(rule, key)
+    if retry_after > 0:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="リクエストが多すぎます。しばらく待ってからお試しください",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
 def rate_limit(rule: Rule) -> Callable[[Request], Awaitable[None]]:
-    """エンドポイントの dependencies に付ける. 上限を超えたら429を返す."""
+    """エンドポイントの dependencies に付ける. 接続元のIPごとに制限する."""
 
     async def check(request: Request) -> None:
-        limiter = request.app.state.rate_limiter
-        if not isinstance(limiter, RateLimiter):
-            raise RuntimeError("アプリにレート制限が登録されていません")
         host = request.client.host if request.client else "unknown"
-        retry_after = await limiter.retry_after(rule, client_key(host))
-        if retry_after > 0:
-            raise HTTPException(
-                status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="リクエストが多すぎます。しばらく待ってからお試しください",
-                headers={"Retry-After": str(retry_after)},
-            )
+        await enforce(request, rule, client_key(host))
 
     return check

@@ -57,10 +57,13 @@ async def test_keys_expire(redis: Redis) -> None:
 
 
 @pytest.mark.anyio
-async def test_allows_when_redis_is_down(caplog: pytest.LogCaptureFixture) -> None:
+async def test_follows_fail_open_when_redis_is_down(caplog: pytest.LogCaptureFixture) -> None:
     limiter = RateLimiter(Redis.from_url("redis://127.0.0.1:1/0"))
     assert await limiter.retry_after(SLOW, "a") == 0
-    assert "制限せずに通します" in caplog.text
+    assert "レート制限を確認できません" in caplog.text
+
+    strict = Rule("strict", capacity=3, per_minute=1, fail_open=False)
+    assert await limiter.retry_after(strict, "a") > 0
 
 
 @pytest.mark.parametrize(

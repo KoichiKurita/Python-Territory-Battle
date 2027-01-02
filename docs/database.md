@@ -9,6 +9,9 @@ erDiagram
 
     matches ||--o| match_replays : "再生できる"
 
+    admins ||--o{ admin_sessions : "ログイン中"
+    admins |o--o{ admin_audit_logs : "操作する"
+
     users {
         uuid id PK "ゲストユーザーID（JWTのsub）"
         varchar nickname "最新のニックネーム"
@@ -50,6 +53,33 @@ erDiagram
         jsonb config "試合設定"
         jsonb events "[ティック, プレイヤー番号, 向き] の配列"
     }
+    admins {
+        uuid id PK
+        varchar username UK
+        varchar role "viewer / operator / admin"
+        varchar password_hash "Argon2id"
+        varchar totp_secret "暗号化して保存"
+        bigint last_totp_step "使用済みコードの再利用を防ぐ"
+        boolean is_active
+        timestamptz created_at
+    }
+    admin_sessions {
+        varchar token_hash PK "SHA-256（平文は保存しない）"
+        uuid admin_id FK
+        timestamptz created_at
+        timestamptz last_seen_at "30分操作がなければ失効"
+        timestamptz expires_at "ログインから8時間"
+    }
+    admin_audit_logs {
+        bigint id PK
+        timestamptz created_at
+        uuid admin_id FK "CLIの操作・不明なユーザーはNULL"
+        varchar username "操作した時点の名前"
+        varchar action
+        varchar target
+        jsonb detail
+        varchar ip
+    }
 ```
 
 ## 方針
@@ -62,3 +92,4 @@ erDiagram
 - マイグレーションはAlembicで管理する。CIでは `alembic check` でモデルとのずれを検出する。
 - リフレッシュトークンはハッシュだけを保存し、使い捨てで交換する。使用済みのトークンが再び使われたら、そのユーザーのトークンをすべて失効させる（ADR-0006）。
 - リプレイは入力ログだけを保存し、盤面はゲームルールで再計算する（ADR-0008）。
+- 管理者はプレイヤーと別のテーブルで管理する。監査ログは、トリガーで更新と削除を禁止する（ADR-0012）。

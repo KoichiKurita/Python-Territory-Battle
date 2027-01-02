@@ -52,6 +52,23 @@ docker stats --no-stream                                                        
 - GitHub Environment `production`（mainブランチからのみ利用可）：`SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS`（secrets）/ `SSH_HOST`, `SITE_DOMAIN`（variables）
 - サーバーの `/opt/territory-battle/.env`（権限600、deployユーザー所有）：DBパスワード・JWT秘密鍵。サーバー上で生成し、外部には持ち出さない
 
+## 管理者アカウント
+
+管理者は、サーバーに入れる人だけがコマンドで作れる（APIからは作れない）。手元のPCから実行する。
+
+```bash
+# 作成（権限は viewer / operator / admin）
+ssh -t territory 'sudo docker exec -it territory-battle-server-1 python -m game_server.admin.cli create <ユーザー名> --role admin'
+
+# 無効化（ログイン中のセッションもすぐに切れる）
+ssh -t territory 'sudo docker exec -it territory-battle-server-1 python -m game_server.admin.cli disable <ユーザー名>'
+```
+
+- 認証アプリのキーは作成時に一度だけ表示される。スクリーンショットなどで残さない。
+- パスワードや認証アプリを失くしたときは、古いアカウントを無効化し、別のユーザー名で作り直す。
+- `JWT_SECRET` を変えると、全管理者の2要素認証が使えなくなる。変えたあとは管理者を作り直す。
+- Redisが止まっている間は、管理者はログインできない（総当たりを防げないため）。
+
 ## バックアップ
 
 `backup.sh` を deploy ユーザーのcronで毎日4:15に実行し、`/opt/territory-battle/backups` に7日分を残す。

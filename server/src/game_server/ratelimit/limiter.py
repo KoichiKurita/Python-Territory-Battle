@@ -10,6 +10,7 @@ from redis.asyncio import Redis
 logger = logging.getLogger(__name__)
 
 KEY_PREFIX = "tb:ratelimit"
+UNAVAILABLE_RETRY_SECONDS = 30
 
 # 読み取り→計算→書き込みの間に別のリクエストが割り込まないよう、1つのスクリプトにする
 _LUA_SCRIPT = """
@@ -43,6 +44,7 @@ class Rule:
     name: str
     capacity: int
     per_minute: int
+    fail_open: bool = True  # Redisに接続できないときに通すか
 
 
 class RateLimiter:
@@ -54,7 +56,8 @@ class RateLimiter:
     async def retry_after(self, rule: Rule, client: str) -> int:
         """1回分を消費する. 使えたら0、上限に達していたら待つべき秒数を返す.
 
-        Redisに接続できないときは制限しない（制限のために遊べなくなるのを避ける）.
+        Redisに接続できないときは rule.fail_open に従う. ゲームの機能は通し（遊べなくなるのを
+        避ける）、管理者のログインのように総当たりが危険なものは通さない.
         """
         if not self._enabled:
             return 0
@@ -65,6 +68,6 @@ class RateLimiter:
                     args=[rule.capacity, rule.per_minute / 60],
                 )
         except Exception:
-            logger.exception("レート制限を確認できないため、制限せずに通します: rule=%s", rule.name)
-            return 0
+            logger.exception("レート制限を確認できません: rule=%s", rule.name)
+            return 0 if rule.fail_open else UNAVAILABLE_RETRY_SECONDS
         return math.ceil(int(wait_ms) / 1000)

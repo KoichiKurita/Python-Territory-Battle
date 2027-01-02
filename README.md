@@ -17,8 +17,8 @@
 - **Bot・マッチング**：レートの近い相手と組み、許容する差を待ち時間に応じて広げる。5秒以内に見つからなければBotと対戦する（[ADR-0009](docs/adr/0009-rating-based-matchmaking.md)）。切断中はBotが代わりに操作し、再接続すると試合に戻れる（[ADR-0007](docs/adr/0007-reconnect.md)）
 - **リプレイ**：盤面ではなく入力ログだけ（1試合あたり約1.3KB）を保存し、決定論的なドメイン層で再現する。URLで共有できる（[ADR-0008](docs/adr/0008-replay-from-input-log.md)）
 - **Eloレーティングとランキング**：試合結果と同じトランザクションで更新し、Redisの Sorted Set で順位を出す。RedisはDBから作り直せる（[ADR-0005](docs/adr/0005-rating-and-leaderboard.md)）
-リフレッシュトークンの使い捨て交換と再利用検知（[ADR-0006](docs/adr/0006-refresh-token-rotation.md)）、認証APIのレート制限（[ADR-0010](docs/adr/0010-rate-limit.md)）、
-- **セキュリティ**：JWTのアルゴリズムを固定（alg: none 攻撃をテストで確認）、ニックネームの正規化と制御文字の拒否、CSP・HSTS、SSHは鍵のみ、秘密情報はリポジトリに置かない
+- **セキュリティ**：リフレッシュトークンの使い捨て交換と再利用検知（[ADR-0006](docs/adr/0006-refresh-token-rotation.md)）、認証APIのレート制限（[ADR-0010](docs/adr/0010-rate-limit.md)）、JWTのアルゴリズムを固定（alg: none 攻撃をテストで確認）、ニックネームの正規化と制御文字の拒否、CSP・HSTS、SSHは鍵のみ、秘密情報はリポジトリに置かない
+- **管理者の認証と監査ログ**：Argon2idと2要素認証（TOTP）、3段階の権限、すぐに失効できるサーバー側セッション。操作の記録はDBのトリガーで追記専用にしている（[ADR-0012](docs/adr/0012-admin-auth-and-audit-log.md)）
 - **マスターデータ**：企画職がCSVを編集し、`make master` が誤りを行番号と直し方付きで報告する。検証を通ったデータだけが反映される（[手順書](docs/master-data.md)・[ADR-0011](docs/adr/0011-master-data-pipeline.md)）
 - **運用**：CI（ruff / mypy strict / pytest / Vitest / alembic check）、Dependabot、main へのマージで自動デプロイ、ヘルスチェック、毎日のバックアップ
 
